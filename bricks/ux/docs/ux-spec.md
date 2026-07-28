@@ -243,7 +243,7 @@ closes the banner with one):
 
 | Function | Content |
 |---|---|
-| `banner_fw_info()` | App name (`ZEGO_BANNER_APP_NAME`, injected by `zego/wifi`'s `CMakeLists.txt`), `APP_VERSION_STRING`, `CONFIG_ZEGO_APP_PRD_VERSION`, `CONFIG_ZEGO_APP_SPECS_VERSION`, build date, board name, MAC address. |
+| `banner_fw_info()` | App name (`ZEGO_BANNER_APP_NAME`, injected by `zego/wifi`'s `CMakeLists.txt`), `APP_VERSION_STRING`, `CONFIG_APP_PRD_VERSION`, `CONFIG_APP_SPECS_VERSION`, build date, board name, MAC address. |
 | `banner_compiled_zego_modules()` | Header `ZEGO(<version>):` where `<version>` is `ZEGO_MODULES_VERSION` — the `zego` project's pinned `revision:` in `west.yml`, extracted by `zego/wifi`'s `CMakeLists.txt` — followed by the zego bricks compiled into this image (button, led, ux, wifi, network, wifi_ble_prov, memonitor), gated by each brick's `CONFIG_ZEGO_*` symbol. |
 | `banner_compiled_app_modules()` | `__weak`, no-op default — override with a strong definition in the application to list its own (non-zego) compiled modules. Must open with its own `"===="` line when overridden. |
 | `banner_wifi_modes_instructions()` | Current Wi-Fi mode, `zego_wifi_mode` shell hint, and per-mode connection instructions (shell connect, Wi-Fi credentials, BLE provisioning, P2P pairing) — moved unchanged from `zego/wifi`'s former `zego_banner_wifi_info()`. |

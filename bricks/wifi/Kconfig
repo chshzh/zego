@@ -110,7 +110,7 @@ config ZEGO_WIFI_MODE_SOFTAP_ENABLED
 	  does not expose standalone SoftAP to the user.  Enable explicitly in an
 	  overlay when you want both P2P and SoftAP available simultaneously.
 
-config ZEGO_APP_PRD_VERSION
+config APP_PRD_VERSION
 	string "PRD version this firmware was implemented against"
 	default "unknown"
 	help
@@ -119,7 +119,7 @@ config ZEGO_APP_PRD_VERSION
 	  whenever the implementation is synced to a new PRD revision.
 	  Printed in the boot banner as "PRD: <version>".
 
-config ZEGO_APP_SPECS_VERSION
+config APP_SPECS_VERSION
 	string "Specs version this firmware was implemented against"
 	default "unknown"
 	help

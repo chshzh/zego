@@ -463,8 +463,8 @@ static void banner_fw_info(void)
 	LOG_INF(" " CLR_BLU "%s" CLR_RST, ZEGO_BANNER_APP_NAME);
 	LOG_INF("==============================================");
 	LOG_INF("Version: " CLR_GRN "%s" CLR_RST, APP_VERSION_STRING);
-	LOG_INF("PRD:     " CLR_GRN "%s" CLR_RST, CONFIG_ZEGO_APP_PRD_VERSION);
-	LOG_INF("Specs:   " CLR_GRN "%s" CLR_RST, CONFIG_ZEGO_APP_SPECS_VERSION);
+	LOG_INF("PRD:     " CLR_GRN "%s" CLR_RST, CONFIG_APP_PRD_VERSION);
+	LOG_INF("Specs:   " CLR_GRN "%s" CLR_RST, CONFIG_APP_SPECS_VERSION);
 	LOG_INF("Build:   " CLR_GRN "%s %s" CLR_RST, __DATE__, __TIME__);
 	LOG_INF("Board:   " CLR_GRN "%s" CLR_RST, get_board_name());
 
