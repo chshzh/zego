@@ -15,7 +15,16 @@
  *                            CONFIG_ZEGO_BUTTON_DOUBLE_CLICK_WINDOW_MS).
  *  - BUTTON_DOUBLE_CLICK  — two presses within the double-click window.
  *  - BUTTON_LONG_PRESS    — press held >= CONFIG_ZEGO_BUTTON_LONG_PRESS_MS.
- *                            Published while the button is still held.
+ *                            While CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS is 0
+ *                            (default), published immediately while still
+ *                            held. When that Kconfig is set, publishing is
+ *                            deferred to release (see BUTTON_LONGER_PRESS).
+ *  - BUTTON_LONGER_PRESS  — press held >= CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS.
+ *                            Only published when that Kconfig is non-zero.
+ *                            Published while still held, and supersedes
+ *                            BUTTON_LONG_PRESS for that press (LONG_PRESS is
+ *                            never published once this fires) — see Kconfig
+ *                            help for the full two-tier "release guard".
  *
  * Subscribing from an application:
  * @code
@@ -59,9 +68,18 @@ enum button_msg_type {
 	/** Double click: two presses within DOUBLE_CLICK_WINDOW_MS.
 	 *  duration_ms = hold time of the 2nd press in ms. */
 	BUTTON_DOUBLE_CLICK,
-	/** Long press: button held >= LONG_PRESS_MS. Published while still held.
-	 *  duration_ms = CONFIG_ZEGO_BUTTON_LONG_PRESS_MS. */
+	/** Long press: button held >= LONG_PRESS_MS.
+	 *  When CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS == 0 (default): published
+	 *  immediately while still held; duration_ms = CONFIG_ZEGO_BUTTON_LONG_PRESS_MS.
+	 *  When that Kconfig is non-zero: published at release instead (guarded
+	 *  — only if BUTTON_LONGER_PRESS was not reached first); duration_ms
+	 *  = actual hold time. */
 	BUTTON_LONG_PRESS,
+	/** Longer press: button held >= CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS.
+	 *  Only published when that Kconfig is non-zero. Published while still
+	 *  held, and supersedes BUTTON_LONG_PRESS for this press.
+	 *  duration_ms = CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS. */
+	BUTTON_LONGER_PRESS,
 };
 
 /**
@@ -116,6 +134,18 @@ void zego_button_inject(uint8_t btn_num, bool pressed);
  * @param btn_num  0-based button index (silently ignored if out of range).
  */
 void zego_button_inject_long_press_timer(uint8_t btn_num);
+
+/**
+ * @brief Force the longer-press timer to fire immediately (test builds only).
+ *
+ * Only available when CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS is non-zero.
+ * Cancels the pending delayable work and invokes the callback synchronously.
+ * Call while the button is still "pressed" (past the long-press threshold)
+ * to trigger BUTTON_LONGER_PRESS without waiting for the real timer.
+ *
+ * @param btn_num  0-based button index (silently ignored if out of range).
+ */
+void zego_button_inject_longer_press_timer(uint8_t btn_num);
 
 /**
  * @brief Force the double-click window timer to fire immediately (test builds only).

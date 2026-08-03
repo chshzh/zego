@@ -4,10 +4,15 @@
 
 | Field | Value |
 |-------|-------|
-| Module | `zego/button` |
-| Version | 2026-06-05-09-07 |
+| Project | zego/button (standalone library module) |
+| Version | 2026-08-03-13-23 |
 | PRD Version | N/A (standalone library module) |
+| NCS Version | v3.4.0 |
+| Target Board(s) | nRF7002DK, nRF54LM20DK, nRF5340 Audio DK |
 | Status | Stable |
+
+> `Version` = this spec's own latest edit time (`date +%Y-%m-%d-%H-%M`); bump it on **every** edit.
+> `PRD Version` = the PRD Changelog timestamp this spec tracks. The two normally **differ** — never set them equal.
 
 ---
 
@@ -20,6 +25,8 @@
 | 2026-06-03-00-00 | Added HAL backend section (DK / GPIO-keys); added BACKEND Kconfig symbols to table; fixed nRF54LM20DK NUM_BUTTONS default (4, not 3); removed stale duplicate spec block |
 | 2026-06-04-00-00 | Expanded state machine section: clarified execution context (all SMF runs on system workqueue); added Entry/Exit/Timer action tables; added timing diagram |
 | 2026-06-05-09-07 | Added nRF5340 Audio DK support: 5 buttons (VOL-, VOL+, PLAY/PAUSE, BTN4, BTN5); expanded NUM_BUTTONS range to 1–5 |
+| 2026-08-03-12-57 | Added optional 2nd hold tier: `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS` (0=disabled, default) + `BUTTON_LONGER_PRESS` gesture + `BTN_S_LONGER_PRESS` state. When enabled, `BUTTON_LONG_PRESS` becomes "guarded" — it fires at release instead of immediately at `LONG_PRESS_MS`, unless the hold continues to `LONGER_PRESS_MS`, in which case `BUTTON_LONGER_PRESS` fires instead (while still held) and `BUTTON_LONG_PRESS` is skipped for that press. Lets one button serve two distinct hold-triggered actions (e.g. a 3 s tier and a 10 s tier). Default (disabled) keeps every existing `BUTTON_LONG_PRESS` consumer's timing unchanged. Documented the intentional release-triggered vs. while-held firing asymmetry between the two tiers ("Design: release-triggered vs. while-held gesture firing"). Added `zego_button_inject_longer_press_timer()` test shim. |
+| 2026-08-03-13-23 | Reformatted Document Information header to `MODULE_TEMPLATE.md` (added Project / NCS Version / Target Board(s) rows, replaced the single `Module` row); no content changes. |
 
 ---
 
@@ -30,11 +37,17 @@ state machine.  It publishes two layers of events on `BUTTON_CHAN` (zbus):
 
 - **Raw events** (`BUTTON_PRESSED`, `BUTTON_RELEASED`) — fired immediately on every
   physical press and release, identical to the previous behavior.
-- **Gesture events** (`BUTTON_SINGLE_CLICK`, `BUTTON_DOUBLE_CLICK`, `BUTTON_LONG_PRESS`)
-  — fired after the FSM classifies the press sequence using configurable timers.
+- **Gesture events** (`BUTTON_SINGLE_CLICK`, `BUTTON_DOUBLE_CLICK`, `BUTTON_LONG_PRESS`,
+  optionally `BUTTON_LONGER_PRESS`) — fired after the FSM classifies the press
+  sequence using configurable timers.
 
 Subscribers may listen to either layer, or both.  The module does **not** drive LEDs,
 manage connectivity state, or contain any application-specific logic.
+
+By default there is a single long-press tier (`BUTTON_LONG_PRESS`, fires instantly
+while held). Setting `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS` to a non-zero value adds a
+**second, longer hold tier** on the *same* button — see
+[Two-Tier Hold Gesture](#two-tier-hold-gesture-guarded-long-press) below.
 
 A **hardware abstraction layer** (`button_hw.h`) decouples the FSM from the physical
 driver.  Choose a backend via Kconfig:
@@ -84,7 +97,13 @@ enum button_msg_type {
     BUTTON_RELEASED,     /* Raw: fired immediately on release.  duration_ms = hold time */
     BUTTON_SINGLE_CLICK, /* Gesture: confirmed after double-click window expires        */
     BUTTON_DOUBLE_CLICK, /* Gesture: two presses within DOUBLE_CLICK_WINDOW_MS          */
-    BUTTON_LONG_PRESS,   /* Gesture: held >= LONG_PRESS_MS; fires while still held      */
+    BUTTON_LONG_PRESS,   /* Gesture: held >= LONG_PRESS_MS.
+                          * LONGER_PRESS_MS==0 (default): fires while still held.
+                          * LONGER_PRESS_MS set: fires at release instead (guarded) —
+                          * see "Two-Tier Hold Gesture" below.                         */
+    BUTTON_LONGER_PRESS, /* Gesture: held >= LONGER_PRESS_MS. Only published when that
+                          * Kconfig is non-zero. Fires while still held; supersedes
+                          * BUTTON_LONG_PRESS for this press.                          */
 };
 
 struct button_msg {
@@ -104,7 +123,8 @@ struct button_msg {
 | `BUTTON_RELEASED`    | Hold time: `release_ms − press_ms`                   |
 | `BUTTON_SINGLE_CLICK`| Hold time of the press (same as the preceding BUTTON_RELEASED) |
 | `BUTTON_DOUBLE_CLICK`| Hold time of the 2nd press                          |
-| `BUTTON_LONG_PRESS`  | `CONFIG_ZEGO_BUTTON_LONG_PRESS_MS`                   |
+| `BUTTON_LONG_PRESS`  | `CONFIG_ZEGO_BUTTON_LONG_PRESS_MS` if `LONGER_PRESS_MS==0` (default); actual hold time (at release) if `LONGER_PRESS_MS` is set |
+| `BUTTON_LONGER_PRESS`| `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS` (only published when non-zero) |
 
 **Subscribes to**: nothing — driven entirely by `dk_buttons_init` hardware callback.
 
@@ -112,9 +132,12 @@ struct button_msg {
 
 ## State Machine
 
-Each button has an independent FSM.  Two `k_work_delayable` timers deliver timer
+Each button has an independent FSM.  `k_work_delayable` timers deliver timer
 events by setting a flag and calling `smf_run_state()` on the system work queue
-(the same queue as the DK callback) — no mutex is needed.
+(the same queue as the DK callback) — no mutex is needed. `BTN_S_LONGER_PRESS`
+and its timer only exist when `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS` is non-zero;
+the diagram below shows both the default (disabled) and enabled paths out of
+`LONG_PRESS`.
 
 ```mermaid
 stateDiagram-v2
@@ -130,7 +153,10 @@ stateDiagram-v2
 
     PRESSED2 --> IDLE : release\n→ pub BUTTON_RELEASED\n→ pub BUTTON_DOUBLE_CLICK
 
-    LONG_PRESS --> IDLE : release\n→ pub BUTTON_RELEASED
+    LONG_PRESS --> IDLE : release\n(LONGER_PRESS_MS==0: already published on entry)\n(LONGER_PRESS_MS set: pub BUTTON_LONG_PRESS now)\n→ pub BUTTON_RELEASED
+    LONG_PRESS --> LONGER_PRESS : longer_press_work fires\n(only reachable when LONGER_PRESS_MS is set)
+
+    LONGER_PRESS --> IDLE : release\n→ pub BUTTON_RELEASED
 
     note right of PRESSED
         entry: press_count++, record press_timestamp
@@ -144,7 +170,13 @@ stateDiagram-v2
     end note
 
     note right of LONG_PRESS
-        entry: pub BUTTON_LONG_PRESS
+        entry: LONGER_PRESS_MS==0 → pub BUTTON_LONG_PRESS
+               LONGER_PRESS_MS set → schedule longer_press_work (no publish yet)
+        exit:  cancel longer_press_work (no-op if already fired/disabled)
+    end note
+
+    note right of LONGER_PRESS
+        entry: pub BUTTON_LONGER_PRESS
     end note
 ```
 
@@ -156,7 +188,8 @@ stateDiagram-v2
 | `PRESSED` | Button held; awaiting release or long-press timer | `press_count++`, record `press_timestamp`, schedule `long_press_work`, pub `BUTTON_PRESSED` | Cancel `long_press_work`, record `release_timestamp` |
 | `CLICK_WAIT` | First release detected; waiting for 2nd press or timeout | Schedule `double_click_work` | — |
 | `PRESSED2` | Second press detected within window | `press_count++`, record `press_timestamp`, pub `BUTTON_PRESSED` | — |
-| `LONG_PRESS` | Button held past long-press threshold | Pub `BUTTON_LONG_PRESS` | — |
+| `LONG_PRESS` | Button held past long-press threshold | `LONGER_PRESS_MS==0`: pub `BUTTON_LONG_PRESS`. Otherwise: schedule `longer_press_work` (guarded — publish deferred) | Cancel `longer_press_work` |
+| `LONGER_PRESS` | Button held past longer-press threshold (only reachable when `LONGER_PRESS_MS` is set) | Pub `BUTTON_LONGER_PRESS` | — |
 
 **Timer summary:**
 
@@ -164,6 +197,101 @@ stateDiagram-v2
 |-------|-------------|-------------|--------|
 | `long_press_work` | `PRESSED` entry | `CONFIG_ZEGO_BUTTON_LONG_PRESS_MS` | Sets `long_press_fired`; runs SMF |
 | `double_click_work` | `CLICK_WAIT` entry | `CONFIG_ZEGO_BUTTON_DOUBLE_CLICK_WINDOW_MS` | Sets `click_timeout`; runs SMF |
+| `longer_press_work` | `LONG_PRESS` entry (only when `LONGER_PRESS_MS` is set) | `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS − CONFIG_ZEGO_BUTTON_LONG_PRESS_MS` | Sets `longer_press_fired`; runs SMF |
+
+### Two-Tier Hold Gesture (guarded long press)
+
+Problem this solves: a single button can normally carry only **one** hold-based
+action, because `BUTTON_LONG_PRESS` fires the instant `LONG_PRESS_MS` is
+crossed — while still held — so any consumer that acts on it immediately (e.g.
+rebooting) has already acted long before a longer hold duration could be
+distinguished.
+
+`CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS` (default `0` = disabled) adds a second
+tier and changes `BUTTON_LONG_PRESS` from "fires instantly" to **"guarded"**:
+the FSM defers publishing it until it knows whether the hold continues to the
+second tier or not — whichever happens first wins:
+
+- **Released before `LONGER_PRESS_MS`**: `BUTTON_LONG_PRESS` fires now, at
+  release, with `duration_ms` = the actual hold time (no longer a fixed
+  constant).
+- **Held to `LONGER_PRESS_MS`**: `BUTTON_LONGER_PRESS` fires instead — while
+  still held, same as the old `BUTTON_LONG_PRESS` behavior — and
+  `BUTTON_LONG_PRESS` is never published for that press.
+
+This is opt-in and fully backward compatible: while `LONGER_PRESS_MS` is `0`
+(default), `BUTTON_LONG_PRESS` behaves exactly as before (fires instantly at
+`LONG_PRESS_MS`) for every existing consumer. Only apps that explicitly set a
+non-zero `LONGER_PRESS_MS` get the deferred/guarded timing — and only they
+need to account for `BUTTON_LONG_PRESS`'s `duration_ms` no longer being a
+fixed value.
+
+`CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS`, when non-zero, must be greater than
+`CONFIG_ZEGO_BUTTON_LONG_PRESS_MS` (enforced by a `BUILD_ASSERT`).
+
+#### Design: release-triggered vs. while-held gesture firing
+
+When `LONGER_PRESS_MS` is set, the two tiers deliberately fire at **different**
+points relative to the button release — `BUTTON_LONG_PRESS` is
+**release-triggered**, `BUTTON_LONGER_PRESS` is **while-held**. This asymmetry
+is intentional, not an oversight:
+
+A hold that crosses both thresholds, then is released:
+
+```
+time ───────────────────────────────────────────────────────────────►
+
+press       LONG_PRESS_MS      LONGER_PRESS_MS               release
+  │               │                    │                        │
+  ▼               ▼                    ▼                        ▼
+  · BUTTON_LONG_PRESS does NOT fire here (guarded —
+    waits to see whether the hold continues to LONGER_PRESS_MS).
+                          · BUTTON_LONGER_PRESS fires here,
+                            while still held. BUTTON_LONG_PRESS
+                            is skipped for this press.
+                                                   · BUTTON_RELEASED fires here.
+```
+
+The same hold, but released *before* `LONGER_PRESS_MS`:
+
+```
+time ────────────────────────────────────────────────────────►
+
+press       LONG_PRESS_MS                     release
+  │               │                              │
+  ▼               ▼                              ▼
+  · BUTTON_LONG_PRESS does NOT fire here     · BUTTON_LONG_PRESS fires here
+    (guarded).                                 (guard resolved for the short tier),
+  · longer_press_work is scheduled,          · then BUTTON_RELEASED fires here.
+    then cancelled at release before firing.
+```
+
+Why the two tiers differ:
+
+- **`BUTTON_LONG_PRESS` is release-triggered (guarded)** because it's a
+  *middle* tier: the FSM can't know whether a hold crossing `LONG_PRESS_MS` is
+  meant as the short action or is just on its way to the long one. The only
+  point at which that ambiguity fully resolves in the short tier's favour is
+  the release itself. Firing early (at `LONG_PRESS_MS`, as the default
+  single-tier behavior does) would wrongly trigger the short action on every
+  long hold. Deferring it to release is what makes a shared button possible at
+  all.
+- **`BUTTON_LONGER_PRESS` is while-held (not guarded)** because it's the
+  *final* tier — nothing longer exists to supersede it, so the gesture is
+  unambiguous the moment its threshold is crossed. Deferring it to release
+  would provide no benefit, and it would break the feedback loop users rely on
+  for high-stakes, irreversible actions (e.g. factory reset): they hold for
+  the required duration and expect the device to confirm the gesture *while
+  their finger is still down*. A silent device at that moment creates "did I
+  hold it long enough?" doubt, leading users to release too early (action
+  never fires, no visible reason) or overshoot "just to be safe". Firing at
+  the threshold turns the device's reaction into the confirmation itself.
+
+Rule of thumb: **low-consequence, easily-repeated actions can wait for
+release; deliberate, irreversible, high-stakes actions should confirm while
+held.** That is why the short tier (typically a harmless, repeatable action
+like mode cycling) is release-triggered, and the long tier (typically an
+infrequent, consequential action like factory reset) fires immediately.
 
 ### Execution Context
 
@@ -199,6 +327,7 @@ sequenceDiagram
 | `CONFIG_ZEGO_BUTTON_BACKEND_GPIO` | bool | `n` | Hardware backend: Zephyr Input subsystem / `gpio-keys` (portable) |
 | `CONFIG_ZEGO_BUTTON_NUM_BUTTONS` | int | `4` | Number of buttons (range 1–5); board overlays override |
 | `CONFIG_ZEGO_BUTTON_LONG_PRESS_MS` | int | `3000` | Hold time (ms) that triggers `BUTTON_LONG_PRESS` |
+| `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS` | int | `0` | Hold time (ms) for the optional 2nd tier; `0` disables it. See [Two-Tier Hold Gesture](#two-tier-hold-gesture-guarded-long-press) |
 | `CONFIG_ZEGO_BUTTON_DOUBLE_CLICK_WINDOW_MS` | int | `400` | Max gap (ms) between two presses for double-click |
 | `CONFIG_ZEGO_BUTTON_INIT_PRIORITY` | int | `90` | `SYS_INIT` APPLICATION level priority |
 | `CONFIG_ZEGO_BUTTON_LOG_LEVEL` | choice | `info` | Log verbosity |
@@ -225,6 +354,7 @@ ZBUS_CHAN_DECLARE(BUTTON_CHAN);
 void zego_button_inject(uint8_t btn_num, bool pressed);
 void zego_button_inject_long_press_timer(uint8_t btn_num);
 void zego_button_inject_double_click_timer(uint8_t btn_num);
+void zego_button_inject_longer_press_timer(uint8_t btn_num); /* only when LONGER_PRESS_MS != 0 */
 ```
 
 **Integration pattern:**
@@ -244,7 +374,13 @@ static void on_button(const struct zbus_channel *chan)
         /* double-click action */
         break;
     case BUTTON_LONG_PRESS:
-        /* long-press action (fires while button still held) */
+        /* long-press action. Fires while button still held, unless
+         * CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS is set, in which case it fires
+         * at release instead (guarded — see button-spec.md). */
+        break;
+    case BUTTON_LONGER_PRESS:
+        /* 2nd-tier action (only published when LONGER_PRESS_MS is set);
+         * fires while button still held; supersedes BUTTON_LONG_PRESS. */
         break;
     default:
         break; /* ignore raw BUTTON_PRESSED / BUTTON_RELEASED if not needed */
@@ -300,7 +436,8 @@ CONFIG_ZEGO_BUTTON=y
 | Press detected | `[zego_button] Button N press #M` | Each physical press |
 | Single click | `[zego_button] Button N single click (X ms)` | After double-click window expires |
 | Double click | `[zego_button] Button N double click` | On 2nd release within window |
-| Long press | `[zego_button] Button N long press` | After `LONG_PRESS_MS` while held |
+| Long press | `[zego_button] Button N long press` | After `LONG_PRESS_MS` while held (`LONGER_PRESS_MS==0`), or `[zego_button] Button N long press (X ms)` at release (`LONGER_PRESS_MS` set) |
+| Longer press | `[zego_button] Button N longer press` | After `LONGER_PRESS_MS` while held (only when `LONGER_PRESS_MS` is set) |
 | zbus publish error | `[zego_button] Failed to publish btn event ...` | On zbus timeout (should not occur) |
 
 ---
@@ -337,7 +474,7 @@ Apps that previously checked `duration_ms` on `BUTTON_RELEASED` to detect long p
 1. Raw events are still published — existing listeners that check `BUTTON_PRESSED` / `BUTTON_RELEASED` continue to work unchanged.
 2. To use gesture events instead, replace the `duration_ms` threshold check with a direct check on `msg->type == BUTTON_LONG_PRESS` / `BUTTON_SINGLE_CLICK`.
 3. Remove any app-level `CONFIG_APP_BUTTON_LONG_PRESS_MS` Kconfig symbol — the threshold is now `CONFIG_ZEGO_BUTTON_LONG_PRESS_MS` in the module.
-4. `BUTTON_LONG_PRESS` fires **while the button is still held** — a `BUTTON_RELEASED` follows when the user releases.
+4. `BUTTON_LONG_PRESS` fires **while the button is still held** — a `BUTTON_RELEASED` follows when the user releases. (Unless `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS` is set, in which case `BUTTON_LONG_PRESS` fires at release instead — see [Two-Tier Hold Gesture](#two-tier-hold-gesture-guarded-long-press).)
 
 ---
 

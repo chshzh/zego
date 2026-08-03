@@ -66,7 +66,35 @@ config ZEGO_BUTTON_LONG_PRESS_MS
 	default 3000
 	help
 	  Press duration (ms) at which a BUTTON_LONG_PRESS event is published.
-	  The event fires while the button is still held.
+	  While ZEGO_BUTTON_LONGER_PRESS_MS is 0 (default), the event fires
+	  immediately while the button is still held. See
+	  ZEGO_BUTTON_LONGER_PRESS_MS to change this.
+
+config ZEGO_BUTTON_LONGER_PRESS_MS
+	int "Longer-press threshold (ms); 0 disables this tier"
+	default 0
+	range 0 120000
+	help
+	  Adds a second, longer hold tier above LONG_PRESS_MS, so a single
+	  button can carry two distinct hold-triggered actions (e.g. a 3 s
+	  tier and a 10 s tier) without the short tier's action firing before
+	  it's known whether the long tier was intended.
+
+	  While this is 0 (default), long-press behavior is unchanged:
+	  BUTTON_LONG_PRESS fires immediately while held, at LONG_PRESS_MS,
+	  regardless of how the press later ends.
+
+	  When set to a non-zero value (must be greater than
+	  ZEGO_BUTTON_LONG_PRESS_MS), BUTTON_LONG_PRESS becomes "guarded": it
+	  no longer fires at LONG_PRESS_MS. Instead:
+	    - Released before LONGER_PRESS_MS: BUTTON_LONG_PRESS fires now,
+	      at release (duration_ms = actual hold time).
+	    - Held to LONGER_PRESS_MS: BUTTON_LONGER_PRESS fires instead
+	      (while still held, same as the old LONG_PRESS behavior), and
+	      BUTTON_LONG_PRESS is never published for that press.
+
+	  Only affects apps/boards that set this explicitly — the default (0)
+	  keeps every existing BUTTON_LONG_PRESS consumer's timing unchanged.
 
 config ZEGO_BUTTON_DOUBLE_CLICK_WINDOW_MS
 	int "Double-click detection window (ms)"
