@@ -19,6 +19,7 @@
 
 #include "wifi.h"
 
+#include <errno.h>
 #include <string.h>
 #include <strings.h>
 #include <zephyr/init.h>
@@ -74,6 +75,19 @@ static int nvs_save_mode(enum zego_wifi_mode mode)
  * HELPER UTILITIES
  * ============================================================================
  */
+
+static enum zego_wifi_mode compile_time_default_mode(void)
+{
+#if CONFIG_ZEGO_WIFI_DEFAULT_MODE_SOFTAP
+	return ZEGO_WIFI_MODE_SOFTAP;
+#elif CONFIG_ZEGO_WIFI_DEFAULT_MODE_P2P_GO
+	return ZEGO_WIFI_MODE_P2P_GO;
+#elif CONFIG_ZEGO_WIFI_DEFAULT_MODE_P2P_GC
+	return ZEGO_WIFI_MODE_P2P_GC;
+#else
+	return ZEGO_WIFI_MODE_STA;
+#endif
+}
 
 static const char *mode_to_str(enum zego_wifi_mode mode)
 {
@@ -237,15 +251,7 @@ static int mode_selector_init(void)
 	int ret;
 
 	/* Compile-time default if NVS has no stored value (e.g. fresh --erase flash) */
-#if CONFIG_ZEGO_WIFI_DEFAULT_MODE_SOFTAP
-	s_mode = ZEGO_WIFI_MODE_SOFTAP;
-#elif CONFIG_ZEGO_WIFI_DEFAULT_MODE_P2P_GO
-	s_mode = ZEGO_WIFI_MODE_P2P_GO;
-#elif CONFIG_ZEGO_WIFI_DEFAULT_MODE_P2P_GC
-	s_mode = ZEGO_WIFI_MODE_P2P_GC;
-#else
-	s_mode = ZEGO_WIFI_MODE_STA;
-#endif
+	s_mode = compile_time_default_mode();
 
 	ret = settings_subsys_init();
 	if (ret) {
@@ -300,4 +306,19 @@ SYS_INIT(mode_selector_init, APPLICATION, 0);
 enum zego_wifi_mode zego_wifi_get_mode(void)
 {
 	return s_mode;
+}
+
+int zego_wifi_mode_factory_reset(void)
+{
+	int ret = settings_delete("app/zego_wifi_mode");
+
+	if (ret && ret != -ENOENT) {
+		LOG_ERR("Failed to delete zego_wifi_mode setting: %d", ret);
+		return ret;
+	}
+
+	s_mode = compile_time_default_mode();
+	LOG_INF("Wi-Fi mode reset to compile-time default: %s", mode_to_str(s_mode));
+
+	return 0;
 }

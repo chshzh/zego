@@ -59,4 +59,17 @@ ZBUS_CHAN_DECLARE(WIFI_MODE_CHAN);
  */
 enum zego_wifi_mode zego_wifi_get_mode(void);
 
+/**
+ * @brief Factory-reset the persisted Wi-Fi mode.
+ *
+ * Deletes the "app/zego_wifi_mode" NVS key and restores the in-memory mode
+ * to this build's compile-time default (CONFIG_ZEGO_WIFI_DEFAULT_MODE_*).
+ * Does not reboot or re-publish WIFI_MODE_CHAN — the caller is expected to
+ * reboot afterwards for the change to take full effect.
+ *
+ * @return 0 on success (including if the key was already absent), negative
+ *         errno otherwise.
+ */
+int zego_wifi_mode_factory_reset(void);
+
 #endif /* ZEGO_WIFI_H_ */
