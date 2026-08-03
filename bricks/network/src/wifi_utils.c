@@ -742,6 +742,11 @@ static bool p2p_pairing_active; /* pairing in progress (auto-started or button-t
 
 static uint8_t saved_go_mac[6];     /* learned GO MAC, persisted in NVS */
 static bool have_saved_go;          /* saved_go_mac is valid */
+/* Guards saved_go_mac/have_saved_go against concurrent access: the
+ * p2p_cli_workq thread reads them mid-reconnect while factory_reset's
+ * BUTTON_CHAN listener (system workqueue) or shell thread may call
+ * wifi_p2p_reset_go_mac() to clear them. Short critical sections only. */
+static struct k_spinlock saved_go_lock;
 static uint8_t pending_go_mac[6];   /* GO selected during the current pairing */
 static bool have_pending_mac;       /* pending_go_mac is valid (pairing connect) */
 static uint8_t pairing_find_cycles; /* empty discovery cycles so far (log only) */
@@ -832,8 +837,10 @@ int wifi_p2p_reset_go_mac(void)
 		return ret;
 	}
 
-	memset(saved_go_mac, 0, sizeof(saved_go_mac));
-	have_saved_go = false;
+	K_SPINLOCK(&saved_go_lock) {
+		memset(saved_go_mac, 0, sizeof(saved_go_mac));
+		have_saved_go = false;
+	}
 	LOG_INF("P2P GO MAC reset — next P2P_GC entry starts fresh pairing");
 
 	return 0;
@@ -1099,8 +1106,10 @@ void wifi_p2p_gc_on_connect_result(bool success)
 		 * not save here — avoid NET_REQUEST_WIFI_IFACE_STATUS which
 		 * sends SIGNAL_POLL and times out in P2P_GC mode. */
 		if (p2p_pairing_active && have_pending_mac) {
-			memcpy(saved_go_mac, pending_go_mac, sizeof(saved_go_mac));
-			have_saved_go = true;
+			K_SPINLOCK(&saved_go_lock) {
+				memcpy(saved_go_mac, pending_go_mac, sizeof(saved_go_mac));
+				have_saved_go = true;
+			}
 			p2p_gc_save_go(saved_go_mac);
 		}
 		p2p_pairing_active = false;
@@ -1221,6 +1230,11 @@ void wifi_p2p_gc_on_peer_found(const uint8_t *mac, int8_t rssi)
 
 void wifi_p2p_start_pairing(void)
 {
+}
+
+int wifi_p2p_reset_go_mac(void)
+{
+	return -ENOTSUP; /* no P2P support compiled in — nothing persisted to erase */
 }
 
 #endif /* CONFIG_WIFI_NM_WPA_SUPPLICANT_P2P */
