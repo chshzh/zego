@@ -17,6 +17,8 @@ wires them automatically — no code copying, no manual glue.
 │ button │  led   │  wifi  │ network │ wifi_ble_prov │ memonitor │   ux   │  ntp   │  ← zego bricks
 │ module │ module │ module │ module  │    module     │  module   │ module │ module │
 ├────────┴────────┴────────┴─────────┴───────────────┴───────────┴────────┴────────┤
+│  factory_reset (erase Wi-Fi credentials + mode + P2P pairing, reboot)            │
+├──────────────────────────────────────────────────────────────────────────────────┤
 │                               Zephyr kernel + zbus                               │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -48,6 +50,7 @@ Capabilities are composed by enabling Kconfig symbols — no code copying.
 | memonitor | `zego/bricks/memonitor/` | `MEMONITOR_CHAN` (out) | [memonitor-spec.md](bricks/memonitor/docs/memonitor-spec.md) |
 | ux | `zego/bricks/ux/` | `ZEGO_UX_WIFI_STATE_CHAN` (in) · weak-hook gesture API | [ux-spec.md](bricks/ux/docs/ux-spec.md) |
 | ntp | `zego/bricks/ntp/` | `ZEGO_NTP_NET_CHAN` (in) | [ntp-spec.md](bricks/ntp/docs/ntp-spec.md) |
+| factory_reset | `zego/bricks/factory_reset/` | — (calls `zego/wifi` + `zego/network` APIs; `BUTTON_CHAN` listener) | [factory-reset-spec.md](bricks/factory_reset/docs/factory-reset-spec.md) |
 
 See each spec for the full API, Kconfig reference, and hardware test guide.
 
@@ -243,7 +246,8 @@ zego/
 │   ├── wifi/          ← Wi-Fi mode selector + NVS persistence
 │   ├── network/       ← Wi-Fi event management, DHCP, weak-hook API
 │   ├── wifi_ble_prov/ ← BLE GATT provisioning service
-│   └── memonitor/     ← periodic heap and thread-stack sampler; publishes MEMONITOR_CHAN
+│   ├── memonitor/     ← periodic heap and thread-stack sampler; publishes MEMONITOR_CHAN
+│   └── factory_reset/ ← erase Wi-Fi credentials + mode + P2P pairing, reboot (10 s hold or shell)
 ├── nordic-wifi-app-template/  ← example app (STA / SoftAP / P2P + BLE prov)
 └── west.yml   ← workspace manifest (contain NCS version based on)
 ```

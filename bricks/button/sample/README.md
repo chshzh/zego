@@ -181,6 +181,40 @@ classifies any hold < `LONG_PRESS_MS` as a click sequence, not a long press.
 
 ---
 
+### T3b — Longer Press × 1 (two-tier gesture, optional)
+
+> This step only exists when `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS` is set (non-zero)
+> in the sample's `prj.conf`. With the default (0) it is disabled — skip this step.
+
+**Action:** Press and **hold** **Button 1** / **BUTTON0** for more than
+`LONGER_PRESS_MS` (e.g. 10 s), then release.
+
+**Expected log:**
+
+```
+<dbg> btn_sample: [  XXXXX ms] BTN0 PRESSED   (press #N)
+<dbg> zego_button: pressed_entry: Button 0 press #N
+--- (3000 ms later: LONG_PRESS does NOT fire — guarded) ---
+--- (LONGER_PRESS_MS later) ---
+<inf> btn_sample: [  XXXXX ms] BTN0 LONGER_PRESS  threshold=10000 ms  count=N
+<inf> btn_sample:            hint: 2nd hold tier — see button-spec.md "Two-Tier Hold Gesture"
+<inf> zego_button: Button 0 longer press
+--- (on release) ---
+<dbg> btn_sample: [  XXXXX ms] BTN0 RELEASED  held=XXXX ms
+```
+
+**Pass condition:** `LONGER_PRESS` fires exactly `LONGER_PRESS_MS` after the
+press timestamp, **while still held**. `BUTTON_LONG_PRESS` never fires for this
+press (the longer tier supersedes it). A `RELEASED` event follows when you let go.
+
+**Two-tier release behaviour (the "guard"):** if you instead release the button
+*before* `LONGER_PRESS_MS` but after `LONG_PRESS_MS`, the short-tier
+`BUTTON_LONG_PRESS` fires **at release** (not at the 3 s mark) with `held=` the
+actual hold time — this is how a single button can serve both gestures. See
+`zego/button/docs/button-spec.md` ("Two-Tier Hold Gesture") for the full design.
+
+---
+
 ### T4 — Single Click on All Remaining Buttons (Independence Check)
 
 Single-click each remaining button once to confirm that all per-button FSMs are
@@ -217,6 +251,7 @@ functional and independent. Buttons to test per board:
 | T1 × 3 | Single click, wait 600 ms | BUTTON0 | Button 1 | `SINGLE_CLICK` | `button_number=0`, count+1 each |
 | T2 × 3 | Two rapid presses | BUTTON0 | Button 1 | `DOUBLE_CLICK` | `button_number=0`, count+2 each |
 | T3 × 1 | Hold > 3 s, release | BUTTON0 | Button 1 | `LONG_PRESS` then `RELEASED` | No click after release |
+| T3b × 1 | Hold > 10 s, release (optional, only if `LONGER_PRESS_MS` set) | BUTTON0 | Button 1 | `LONGER_PRESS` then `RELEASED` | `BUTTON_LONG_PRESS` skipped; fires while still held |
 | T4 × 1 each | Single click, wait 600 ms | **BUTTON1, BUTTON2, BUTTON3**¹ | **Button 2** | `SINGLE_CLICK` per button | `button_number`=idx, count=1 |
 
 ¹ With nRF7002EB2 shield: BUTTON1 and BUTTON2 only (BUTTON3 unavailable — shield pin conflict).
@@ -231,6 +266,9 @@ functional and independent. Buttons to test per board:
 
 # Faster long-press trigger:
 CONFIG_ZEGO_BUTTON_LONG_PRESS_MS=1500           # default 3000
+
+# Add a second, longer hold tier on the same button (0 = disabled; must be > LONG_PRESS_MS):
+CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS=10000        # default 0
 
 # Enable long-press repeat (re-fires BUTTON_LONG_PRESS every 500 ms while held):
 CONFIG_ZEGO_BUTTON_LONG_PRESS_REPEAT_MS=500     # default 0 = disabled

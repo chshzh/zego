@@ -27,6 +27,7 @@
 - **UX gesture button** — single-click prints Wi-Fi status to UART; long press (≥ 3 s) cycles modes; double-click is mode-aware — it toggles BLE provisioning advertising in STA/SoftAP modes (nRF54LM20DK only) and (re-)triggers P2P pairing in P2P_GO/P2P_GC modes. The gesture button is idx 0 on nRF54LM20DK/nRF7002DK and **BTN5 (idx 4) on the nRF5340 Audio DK**.
 - **Automatic P2P pairing and reconnection, no configured MAC** — in P2P modes, the GO opens a ~2-min WPS PBC window on double-click, and the GC auto-starts pairing discovery at boot whenever it has no saved GO (no button press required) and keeps retrying until it joins one, saving the GO's MAC to NVS. Once paired, the GC reconnects automatically on disconnect and after power cycle, retrying indefinitely; a double-click always available to (re-)pair with a different GO.
 - **Resilient Wi-Fi reconnection** — STA keeps retrying stored networks after any disconnect, on every board, independent of BLE provisioning; P2P_GC keeps retrying its saved GO or pairing search indefinitely. Neither gives up on its own.
+- **Factory reset** — hold the UX gesture button for ≥ 10 s (or run the `zego_factory_reset` shell command) to erase stored Wi-Fi credentials, the saved Wi-Fi mode, and the P2P GO MAC, then reboot the device back to its just-flashed state (STA mode, no stored networks). The 10 s hold deliberately shares the same button as the 3 s mode cycle via the button brick's two-tier guarded long press — a ≥ 10 s hold supersedes the 3 s gesture, so mode cycling does not fire first. |
 - **Startup banner** — prints firmware version, board, MAC address, active mode, and per-mode connection instructions at every boot.
 - **Single customisation point** — `src/modules/network/net_event_mgmt_app.c` with inline guide and TODO-annotated patterns for publishing your own Zbus channel on connect/disconnect.
 - **Live memory monitoring via [zego/memonitor](../bricks/memonitor)** — samples all `k_heap` instances and thread stack HWMs every 5 s; publishes `MEMONITOR_CHAN` zbus event on each sample; ZView live view available over JLink when `ZEGO_MEMONITOR_ZVIEW=y`.
@@ -101,14 +102,17 @@ Switch mode with `zego_wifi_mode [sta|softap|p2p_go|p2p_gc]` — the device rebo
 | | | Double-click (STA / SoftAP) | Toggle BLE provisioning advertising on/off |
 | | | Double-click (P2P_GO / P2P_GC) | Trigger P2P pairing (GO opens WPS PBC window; GC (re-)starts discovery and joins) — optional on P2P_GC, which already auto-pairs at boot when no GO is saved |
 | | | Long press ≥ 3 s | Cycle mode; save to NVS; reboot |
+| | | Longer press ≥ 10 s | Factory reset — erase Wi-Fi credentials + mode + P2P pairing; reboot to fresh-flash state |
 | | BUTTON1–2 (idx 1–2) | Any | Available via `BUTTON_CHAN` (no default UX function) |
 | nRF7002DK | Button 1 / SW0 (idx 0) | Single click | Print current Wi-Fi state (mode, IP, SSID) to UART |
 | | | Double-click (P2P_GO / P2P_GC) | Trigger P2P pairing (GO opens WPS PBC window; GC (re-)starts discovery and joins) — optional on P2P_GC, which already auto-pairs at boot when no GO is saved |
 | | | Long press ≥ 3 s | Cycle mode STA → SoftAP → P2P_GO → P2P_GC → STA; save to NVS; reboot |
+| | | Longer press ≥ 10 s | Factory reset — erase Wi-Fi credentials + mode + P2P pairing; reboot to fresh-flash state |
 | | Button 2 / SW1 (idx 1) | Any | Available via `BUTTON_CHAN` (no default UX function) |
 | nRF5340 Audio DK + nRF7002EK | **BTN5 (idx 4)** | Single click | Print current Wi-Fi state to UART |
 | | | Double-click (P2P_GO / P2P_GC) | Trigger P2P pairing (GO opens WPS PBC window; GC (re-)starts discovery and joins) — optional on P2P_GC, which already auto-pairs at boot when no GO is saved |
 | | | Long press ≥ 3 s | Cycle mode; save to NVS; reboot |
+| | | Longer press ≥ 10 s | Factory reset — erase Wi-Fi credentials + mode + P2P pairing; reboot to fresh-flash state |
 | | VOL-, VOL+, PLAY/PAUSE, BTN4 (idx 0–3) | Any | Available via `BUTTON_CHAN` (no default UX function) |
 
 ### LEDs
@@ -180,6 +184,7 @@ External zego bricks (referenced via `EXTRA_ZEPHYR_MODULES` in `CMakeLists.txt`)
 ../bricks/wifi_ble_prov/ ← BLE provisioning server (nRF54LM20DK; optional overlay on others)
 ../bricks/ux/            ← Button gesture detection + LED state machine; weak-hook gesture API
 ../bricks/ntp/           ← SNTP time synchronization; real-world timestamps via CLOCK_REALTIME
+../bricks/factory_reset/ ← Factory reset: erase Wi-Fi credentials + mode + P2P pairing, reboot (10 s hold or `zego_factory_reset`)
 ```
 
 ### Workspace Setup
