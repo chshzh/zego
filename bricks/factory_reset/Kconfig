@@ -1,0 +1,73 @@
+#
+# Copyright (c) 2026 Nordic Semiconductor ASA
+# SPDX-License-Identifier: LicenseRef-Nordic-5-Clause
+#
+
+config ZEGO_FACTORY_RESET
+	bool "Zego factory reset module"
+	depends on ZEGO_WIFI && ZEGO_NETWORK
+	select SETTINGS
+	select REBOOT
+	help
+	  Erases all zego-persisted Wi-Fi state — stored Wi-Fi credentials
+	  (via wifi_credentials_delete_all()), the saved Wi-Fi mode
+	  (app/zego_wifi_mode), and the learned P2P GO MAC
+	  (net/p2p_gc_go_mac) — then reboots, returning the device to its
+	  as-flashed state.
+
+	  Provides the zego_factory_reset() C API plus optional shell command
+	  and button triggers below.
+
+if ZEGO_FACTORY_RESET
+
+config ZEGO_FACTORY_RESET_SHELL
+	bool "Shell command (zego_factory_reset)"
+	depends on SHELL
+	default y
+	help
+	  Registers 'zego_factory_reset [list|all|wifi_cred|wifi_mode|p2p_go_mac]'.
+	  No argument defaults to 'all'.
+
+config ZEGO_FACTORY_RESET_BUTTON
+	bool "Button trigger (via the button brick's BUTTON_LONGER_PRESS gesture)"
+	depends on ZEGO_BUTTON
+	default y
+	help
+	  Trigger a full ('all') reset from a BUTTON_LONGER_PRESS gesture on
+	  the shared gesture button. Requires CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS
+	  to be set (non-zero) in the consuming project — the gesture does not
+	  exist otherwise. The hold duration comes from that Kconfig (default
+	  there is 0; set it to e.g. 10000 for a 10 s hold) and from
+	  ZEGO_FACTORY_RESET_BUTTON_IDX below (default 0, the same button the
+	  UX module uses for its 3 s mode-cycle gesture).
+
+	  Unlike a naive "just hold longer on the same button" approach, this
+	  is what actually makes one button able to serve both the 3 s and the
+	  longer hold: with the button brick's guarded long press, the 3 s
+	  BUTTON_LONG_PRESS action is deferred to release instead of firing
+	  immediately at 3 s, so the hold can safely continue to the longer
+	  threshold without the device rebooting first. See
+	  zego/bricks/button/docs/button-spec.md ("Two-Tier Hold Gesture") for
+	  the full design.
+
+if ZEGO_FACTORY_RESET_BUTTON
+
+config ZEGO_FACTORY_RESET_BUTTON_IDX
+	int "Button index carrying the factory-reset gesture"
+	default 0
+	range 0 8
+	help
+	  0-based button index (BUTTON_CHAN button_number) that carries the
+	  factory-reset BUTTON_LONGER_PRESS gesture. Defaults to 0 — the same
+	  index CONFIG_ZEGO_UX_BUTTON_IDX uses for the 3 s mode-cycle gesture,
+	  deliberately: the guarded long press (see above) makes the two tiers
+	  share one button safely. Change only if you want factory reset on a
+	  separate button instead.
+
+endif # ZEGO_FACTORY_RESET_BUTTON
+
+module = ZEGO_FACTORY_RESET
+module-str = zego_factory_reset
+source "subsys/logging/Kconfig.template.log_config"
+
+endif # ZEGO_FACTORY_RESET

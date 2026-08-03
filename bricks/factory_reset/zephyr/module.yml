@@ -1,0 +1,5 @@
+name: zego_factory_reset
+
+build:
+  cmake: .
+  kconfig: Kconfig
