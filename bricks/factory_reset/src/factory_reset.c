@@ -53,7 +53,7 @@ int zego_factory_reset(enum zego_factory_reset_target targets)
 #endif
 		if (ret) {
 			LOG_ERR("Failed to delete Wi-Fi credentials: %d", ret);
-			first_err = first_err ? first_err : ret;
+			first_err = (ret && !first_err) ? ret : first_err;
 		} else {
 			LOG_INF("Wi-Fi credentials erased");
 		}
@@ -65,13 +65,11 @@ int zego_factory_reset(enum zego_factory_reset_target targets)
 	}
 
 	if (targets & ZEGO_FACTORY_RESET_P2P_GO_MAC) {
-		/* wifi_p2p_reset_go_mac() only exists in builds with P2P support
-		 * compiled in (zego/network wraps it in the same #if). Nothing to
-		 * reset otherwise. */
-#if defined(CONFIG_WIFI_NM_WPA_SUPPLICANT_P2P)
+		/* wifi_p2p_reset_go_mac() has an #else stub returning -ENOTSUP
+		 * when P2P support isn't compiled in, so this is safe to call
+		 * unconditionally; nothing is persisted to erase in that case. */
 		ret = wifi_p2p_reset_go_mac();
 		first_err = (ret && !first_err) ? ret : first_err;
-#endif
 	}
 
 	return first_err;
@@ -87,6 +85,8 @@ void __weak zego_factory_reset_on_triggered(void)
  * ============================================================================
  */
 
+#if CONFIG_ZEGO_FACTORY_RESET_SHELL || CONFIG_ZEGO_FACTORY_RESET_BUTTON
+
 static void trigger_reset_and_reboot(enum zego_factory_reset_target targets)
 {
 	int ret = zego_factory_reset(targets);
@@ -101,6 +101,8 @@ static void trigger_reset_and_reboot(enum zego_factory_reset_target targets)
 	k_sleep(K_MSEC(200));
 	sys_reboot(SYS_REBOOT_COLD);
 }
+
+#endif /* CONFIG_ZEGO_FACTORY_RESET_SHELL || CONFIG_ZEGO_FACTORY_RESET_BUTTON */
 
 /* ============================================================================
  * SHELL COMMAND: zego_factory_reset [list|all|wifi_cred|wifi_mode|p2p_go_mac]
