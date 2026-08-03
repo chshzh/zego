@@ -310,6 +310,7 @@ enum zego_wifi_mode zego_wifi_get_mode(void)
 
 int zego_wifi_mode_factory_reset(void)
 {
+	enum zego_wifi_mode erased_mode = s_mode;
 	int ret = settings_delete("app/zego_wifi_mode");
 
 	if (ret && ret != -ENOENT) {
@@ -318,7 +319,8 @@ int zego_wifi_mode_factory_reset(void)
 	}
 
 	s_mode = compile_time_default_mode();
-	LOG_INF("Wi-Fi mode reset to compile-time default: %s", mode_to_str(s_mode));
+	LOG_INF("  erased: saved Wi-Fi mode (%s) -> reset to compile-time default (%s)",
+		mode_to_str(erased_mode), mode_to_str(s_mode));
 
 	return 0;
 }

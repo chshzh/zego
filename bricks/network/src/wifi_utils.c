@@ -837,11 +837,18 @@ int wifi_p2p_reset_go_mac(void)
 		return ret;
 	}
 
+	bool had_saved_go;
+
 	K_SPINLOCK(&saved_go_lock) {
+		had_saved_go = have_saved_go;
 		memset(saved_go_mac, 0, sizeof(saved_go_mac));
 		have_saved_go = false;
 	}
-	LOG_INF("P2P GO MAC reset — next P2P_GC entry starts fresh pairing");
+	if (had_saved_go) {
+		LOG_INF("  erased: learned P2P GO MAC — next P2P_GC entry starts fresh pairing");
+	} else {
+		LOG_INF("  P2P GO MAC: none stored (already fresh)");
+	}
 
 	return 0;
 }
