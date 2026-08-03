@@ -23,6 +23,7 @@
 #include <strings.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/logging/log_ctrl.h>
 #include <zephyr/shell/shell.h>
 #include <zephyr/sys/reboot.h>
 
@@ -33,7 +34,7 @@
 #include <zephyr/net/wifi_credentials.h>
 #endif
 
-LOG_MODULE_REGISTER(factory_reset, CONFIG_ZEGO_FACTORY_RESET_LOG_LEVEL);
+LOG_MODULE_REGISTER(zego_factory_reset, CONFIG_ZEGO_FACTORY_RESET_LOG_LEVEL);
 
 /* ============================================================================
  * CORE API
@@ -55,7 +56,7 @@ int zego_factory_reset(enum zego_factory_reset_target targets)
 			LOG_ERR("Failed to delete Wi-Fi credentials: %d", ret);
 			first_err = (ret && !first_err) ? ret : first_err;
 		} else {
-			LOG_INF("Wi-Fi credentials erased");
+			LOG_INF("  erased: stored Wi-Fi credentials (all SSID/password entries)");
 		}
 	}
 
@@ -87,18 +88,40 @@ void __weak zego_factory_reset_on_triggered(void)
 
 #if CONFIG_ZEGO_FACTORY_RESET_SHELL || CONFIG_ZEGO_FACTORY_RESET_BUTTON
 
+static const char *target_to_str(enum zego_factory_reset_target targets)
+{
+	if (targets == ZEGO_FACTORY_RESET_ALL) {
+		return "all";
+	} else if (targets == ZEGO_FACTORY_RESET_WIFI_CRED) {
+		return "wifi_cred";
+	} else if (targets == ZEGO_FACTORY_RESET_WIFI_MODE) {
+		return "wifi_mode";
+	} else if (targets == ZEGO_FACTORY_RESET_P2P_GO_MAC) {
+		return "p2p_go_mac";
+	}
+	return "unknown";
+}
+
 static void trigger_reset_and_reboot(enum zego_factory_reset_target targets)
 {
+	LOG_WRN("Factory reset '%s' — erasing:", target_to_str(targets));
+
 	int ret = zego_factory_reset(targets);
 
 	if (ret) {
 		LOG_WRN("Factory reset finished with errors (first: %d) — rebooting anyway", ret);
+	} else {
+		LOG_WRN("Factory reset '%s' complete — rebooting...", target_to_str(targets));
 	}
 
 	zego_factory_reset_on_triggered();
 
-	/* Brief delay so log/shell output flushes before the reboot. */
-	k_sleep(K_MSEC(200));
+	/* Force all pending deferred log messages to flush synchronously,
+	 * in this context, before the reboot — a fixed k_sleep() is not a
+	 * reliable way to wait for the log/shell backend to drain (e.g. the
+	 * shell serial backend's TX ring buffer is tiny by default). This is
+	 * the same mechanism Zephyr's own fault/reboot paths use. */
+	log_panic();
 	sys_reboot(SYS_REBOOT_COLD);
 }
 
@@ -175,9 +198,9 @@ static void btn_listener_cb(const struct zbus_channel *chan)
 	 * immediately at the threshold, before the user releases. */
 	if (msg->button_number == CONFIG_ZEGO_FACTORY_RESET_BUTTON_IDX &&
 	    msg->type == BUTTON_LONGER_PRESS) {
-		LOG_WRN("Button %d longer press -- triggering full factory reset",
-			CONFIG_ZEGO_FACTORY_RESET_BUTTON_IDX);
-
+		/* zego/button already logged "<name> longer press" for this
+		 * gesture (before publishing, precisely so this line runs) —
+		 * no need to repeat it here. */
 		trigger_reset_and_reboot(ZEGO_FACTORY_RESET_ALL);
 	}
 }
