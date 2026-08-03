@@ -6,7 +6,7 @@
 
 cmake_minimum_required(VERSION 3.20.0)
 
-# Register zego bricks: button, led, wifi, network, wifi_ble_prov.
+# Register zego bricks: button, led, wifi, network, wifi_ble_prov, memonitor, ux, ntp, factory_reset.
 # Paths are relative to this CMakeLists.txt which lives inside zego/, so
 # sibling bricks are under ../bricks/<name>/.
 get_filename_component(ZEGO_BUTTON_DIR       ${CMAKE_CURRENT_SOURCE_DIR}/../bricks/button       REALPATH)
@@ -17,6 +17,7 @@ get_filename_component(ZEGO_WIFI_BLE_PROV_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../bri
 get_filename_component(ZEGO_MEMONITOR_DIR    ${CMAKE_CURRENT_SOURCE_DIR}/../bricks/memonitor    REALPATH)
 get_filename_component(ZEGO_UX_DIR            ${CMAKE_CURRENT_SOURCE_DIR}/../bricks/ux           REALPATH)
 get_filename_component(ZEGO_NTP_DIR           ${CMAKE_CURRENT_SOURCE_DIR}/../bricks/ntp          REALPATH)
+get_filename_component(ZEGO_FACTORY_RESET_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../bricks/factory_reset REALPATH)
 list(APPEND EXTRA_ZEPHYR_MODULES
   ${ZEGO_BUTTON_DIR}
   ${ZEGO_LED_DIR}
@@ -26,6 +27,7 @@ list(APPEND EXTRA_ZEPHYR_MODULES
   ${ZEGO_MEMONITOR_DIR}
   ${ZEGO_UX_DIR}
   ${ZEGO_NTP_DIR}
+  ${ZEGO_FACTORY_RESET_DIR}
 )
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
