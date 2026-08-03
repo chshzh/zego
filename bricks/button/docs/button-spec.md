@@ -229,6 +229,21 @@ fixed value.
 `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS`, when non-zero, must be greater than
 `CONFIG_ZEGO_BUTTON_LONG_PRESS_MS` (enforced by a `BUILD_ASSERT`).
 
+> **Gotcha — log before you publish, not after.** `zbus_chan_pub()` on a
+> `ZBUS_LISTENER` invokes every subscriber's callback **synchronously**, in
+> the publisher's own call stack, before `zbus_chan_pub()` returns. If any
+> subscriber reacts to a gesture by rebooting (e.g. `zego/factory_reset`'s
+> `BUTTON_LONGER_PRESS` handler, or `zego/ux`'s mode-cycle `BUTTON_LONG_PRESS`
+> handler), the device can reboot *inside* that call — and any code the
+> publisher had queued to run *after* `publish_event()` (such as its own
+> confirmation `LOG_INF`) never executes for that button index. `button.c`'s
+> `long_press_entry()` / `long_press_run()` / `longer_press_entry()`
+> deliberately call `LOG_INF()` **before** `publish_event()` for this reason —
+> the button module's own log line must not depend on what a subscriber
+> decides to do. This only matters for gestures with a reboot-capable
+> subscriber; `BUTTON_SINGLE_CLICK` / `BUTTON_DOUBLE_CLICK` still log after
+> publishing since nothing currently reboots synchronously from them.
+
 #### Design: release-triggered vs. while-held gesture firing
 
 When `LONGER_PRESS_MS` is set, the two tiers deliberately fire at **different**

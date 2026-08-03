@@ -307,8 +307,12 @@ static void long_press_entry(void *obj)
 			K_MSEC(CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS -
 			       CONFIG_ZEGO_BUTTON_LONG_PRESS_MS));
 #else
-	publish_event(sm, BUTTON_LONG_PRESS, CONFIG_ZEGO_BUTTON_LONG_PRESS_MS);
+	/* Log before publishing: a subscriber's ZBUS_LISTENER callback runs
+	 * synchronously here and may reboot immediately (e.g. a mode-cycle
+	 * or factory-reset handler) — logging first guarantees this line is
+	 * never skipped by that. */
 	LOG_INF("%s long press", button_names[sm->button_number]);
+	publish_event(sm, BUTTON_LONG_PRESS, CONFIG_ZEGO_BUTTON_LONG_PRESS_MS);
 #endif
 }
 
@@ -329,9 +333,10 @@ static enum smf_state_result long_press_run(void *obj)
 
 #if CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS
 		/* Guard resolved in favor of the short tier: released before the
-		 * longer-press threshold was reached. */
-		publish_event(sm, BUTTON_LONG_PRESS, duration_ms);
+		 * longer-press threshold was reached. Log before publishing —
+		 * see long_press_entry() for why. */
 		LOG_INF("%s long press (%u ms)", button_names[sm->button_number], duration_ms);
+		publish_event(sm, BUTTON_LONG_PRESS, duration_ms);
 #endif
 		publish_event(sm, BUTTON_RELEASED, duration_ms);
 		smf_set_state(SMF_CTX(sm), &button_states[BTN_S_IDLE]);
@@ -357,8 +362,11 @@ static void longer_press_entry(void *obj)
 {
 	struct button_sm_object *sm = (struct button_sm_object *)obj;
 
-	publish_event(sm, BUTTON_LONGER_PRESS, CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS);
+	/* Log before publishing — see long_press_entry() for why. This is the
+	 * gesture factory_reset listens for, and its handler reboots
+	 * synchronously inside the publish_event() call below. */
 	LOG_INF("%s longer press", button_names[sm->button_number]);
+	publish_event(sm, BUTTON_LONGER_PRESS, CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS);
 }
 
 static enum smf_state_result longer_press_run(void *obj)

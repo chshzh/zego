@@ -146,7 +146,8 @@ Observed values from actual hardware: ~142–167 ms.
 ### T3 — Long Press × 1
 
 **Action:** Press and **hold** **Button 1** / **BUTTON0** for more than 3 seconds,
-then release.
+then release. When `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS` is set, the gesture fires
+**at release**, not at 3 s — this is what lets a ≥ 10 s hold supersede it.
 
 **Expected log:**
 
@@ -187,7 +188,9 @@ classifies any hold < `LONG_PRESS_MS` as a click sequence, not a long press.
 > in the sample's `prj.conf`. With the default (0) it is disabled — skip this step.
 
 **Action:** Press and **hold** **Button 1** / **BUTTON0** for more than
-`LONGER_PRESS_MS` (e.g. 10 s), then release.
+`LONGER_PRESS_MS` (e.g. 10 s). **No release needed** — the gesture fires
+immediately at the threshold while still held, since nothing can supersede it
+(unlike the short tier, which waits for release).
 
 **Expected log:**
 
