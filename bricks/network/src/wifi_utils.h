@@ -193,6 +193,18 @@ void wifi_p2p_gc_on_disconnect(void);
 void wifi_p2p_gc_on_peer_found(const uint8_t *mac, int8_t rssi);
 
 /**
+ * @brief Factory-reset the learned P2P GO MAC.
+ *
+ * Deletes the "net/p2p_gc_go_mac" NVS key and clears the in-memory cached
+ * MAC, so the next P2P_GC mode entry starts fresh pairing discovery instead
+ * of reconnecting to the old GO.
+ *
+ * @return 0 on success (including if the key was already absent), negative
+ *         errno otherwise.
+ */
+int wifi_p2p_reset_go_mac(void);
+
+/**
  * @brief Assign a static IP (192.168.7.2/24) to the P2P_GC Wi-Fi interface.
  *
  * Assigns the fixed client address for the P2P group (192.168.7.0/24) hosted

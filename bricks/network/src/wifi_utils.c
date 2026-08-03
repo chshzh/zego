@@ -823,6 +823,22 @@ static void p2p_gc_save_go(const uint8_t mac[6])
 	}
 }
 
+int wifi_p2p_reset_go_mac(void)
+{
+	int ret = settings_delete(P2P_GC_GO_MAC_KEY);
+
+	if (ret && ret != -ENOENT) {
+		LOG_ERR("Failed to delete P2P GO MAC setting: %d", ret);
+		return ret;
+	}
+
+	memset(saved_go_mac, 0, sizeof(saved_go_mac));
+	have_saved_go = false;
+	LOG_INF("P2P GO MAC reset — next P2P_GC entry starts fresh pairing");
+
+	return 0;
+}
+
 /* Issue 'wifi p2p connect <mac> pbc --join'.  Returns net_mgmt rc.
  * PBC (not PIN): the nRF GO accepts WPS PBC; a fixed PIN is unsupported. */
 static int p2p_gc_issue_connect(struct net_if *iface, const uint8_t mac[6])
