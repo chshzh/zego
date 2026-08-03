@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Project | nordic-wifi-app-template |
-| Version | 2026-07-01-10-54 |
-| PRD Version | 2026-07-01-10-50 |
+| Version | 2026-08-03-13-40 |
+| PRD Version | 2026-08-03-13-29 |
 | NCS Version | v3.3.0 |
 | Target Board(s) | nRF54LM20DK + nRF7002EB2, nRF7002DK, nRF5340 Audio DK + nRF7002EK |
 | Status | Current |
@@ -26,6 +26,7 @@
 | 2026-06-29-21-44 | Updated to PRD v2026-06-29-21-44: P2P pairing UX — added NVS settings key `net/p2p_gc_go_mac` (learned GO MAC, network brick's own `"net"` subtree) to the Wi-Fi mode selector section; module map and weak-hook mode column P2P_CLIENT→P2P_GC; noted UX→network `wifi_p2p_start_pairing()` call. |
 | 2026-06-30-13-04 | Updated to PRD v2026-06-30-13-00: added 7th weak hook `zego_on_net_event_p2p_pairing(bool)` (drives `APP_WIFI_STATE_PAIRING` → LED BREATHE on both roles); noted board-configurable UX gesture button (`CONFIG_APP_UX_BUTTON_IDX`, =4 on Audio DK). Debug-session reconcile: P2P WPS method is PBC; `CONFIG_WIFI_NM_WPA_SUPPLICANT_GLOBAL_HEAP=y` (system heap) required for the P2P_GO WPS Registrar. |
 | 2026-07-01-10-54 | Updated to PRD v2026-07-01-10-50: `zego_on_net_event_wifi_disconnect()` gains a `bool will_retry` parameter (§3.1); clarified the SoftAP TODO log format's "/3" is SoftAP-specific and does not apply to P2P_GO's client count; added §5 note on P2P_GC auto-pairing at boot. See `network-spec.md` and `ux-module.md` for the full disconnection-handling and LED-trigger changes. |
+| 2026-08-03-13-40 | Updated to PRD v2026-08-03-13-29: added `zego/bricks/factory_reset/` as a 9th module (`EXTRA_ZEPHYR_MODULES` + `CONFIG_ZEGO_FACTORY_RESET=y`). Added `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS=10000` two-tier hold gesture to §7 Board Differences: 3 s hold = mode cycle (guarded, fires at release), 10 s hold = factory reset (`BUTTON_LONGER_PRESS`, fires while still held). §2 Module Map and §9 CMakeLists.txt updated. |
 | 2026-07-03-13-55 | Startup banner moved from `zego/wifi` to `zego/bricks/ux` (`zego_wifi_print_banner()` → `zego_ux_print_banner()`), called from `main()`. `zego/wifi` now provides only the Wi-Fi mode selector. See `zego/bricks/ux/docs/ux-spec.md`. |
 
 ---
@@ -52,16 +53,19 @@ int main(void)
 
 ## 2. Module Map
 
-All feature modules are provided by the `zego/` shared library. The template registers five:
+All feature modules are provided by the `zego/` shared library. The template registers nine:
 
 | Module dir | Kconfig symbol | Provides |
 |---|---|---|
 | `zego/wifi` | `CONFIG_ZEGO_WIFI` | Wi-Fi mode selector, `zego_wifi_mode` shell command, NVS persistence |
 | `zego/network` | `CONFIG_ZEGO_NETWORK` | Wi-Fi event management (STA / SoftAP / P2P_GO / P2P_GC), P2P button pairing + NVS-saved GO MAC, DHCP, net mgmt callbacks, weak-hook API |
-| `zego/button` | `CONFIG_ZEGO_BUTTON` | GPIO button driver, gesture detection, `BUTTON_CHAN` publisher |
+| `zego/button` | `CONFIG_ZEGO_BUTTON` | GPIO button driver, gesture detection (incl. two-tier `BUTTON_LONGER_PRESS`), `BUTTON_CHAN` publisher |
 | `zego/led` | `CONFIG_ZEGO_LED` | Per-LED state machine, `LED_CMD_CHAN` subscriber |
 | `zego/ux` | `CONFIG_ZEGO_UX` | Button gestures, LED Wi-Fi feedback, startup banner (`zego_ux_print_banner()`) |
 | `zego/wifi_ble_prov` | `CONFIG_ZEGO_WIFI_BLE_PROV` | BLE GATT provisioning service (nRF Wi-Fi Provisioner compatible) |
+| `zego/memonitor` | `CONFIG_ZEGO_MEMONITOR` | Periodic heap + thread-stack watermark sampling, ZView support |
+| `zego/ntp` | `CONFIG_ZEGO_NTP` | SNTP time synchronization |
+| `zego/factory_reset` | `CONFIG_ZEGO_FACTORY_RESET` | Factory reset orchestration — erases Wi-Fi credentials + saved Wi-Fi mode + P2P GO MAC, reboots; shell command + `BUTTON_LONGER_PRESS` trigger |
 
 Plus one in-tree application file:
 
@@ -201,6 +205,7 @@ combined flash of BLE host stack + P2P snippet + app exceeds the 1 MB limit. Re-
 | Flash | 2 MB | 1 MB | 1 MB |
 | RAM | 512 KB | 448 KB (app core) | 512 KB (app core) |
 | Buttons | 3 (BUTTON0–2) | 2 (SW0, SW1) | 5 (VOL-, VOL+, PLAY/PAUSE, BTN4, BTN5) |
+| Button gesture tiers | 3 s hold = mode cycle (guarded — `BUTTON_LONG_PRESS` fires at release), 10 s hold = factory reset (`BUTTON_LONGER_PRESS`, fires while still held) — both on the same button | same | same |
 | LEDs | 4 | 2 | 9 (RGB1 idx 0–2, RGB2 idx 3–5, mono idx 6–8; ROTATE on **RGB2 only** [3–5]; solid green on idx 4 when connected) |
 | BLE provisioning | Enabled | Disabled (flash) | Disabled (flash) |
 | Network core | Single-core; `hci_ipc` build is harmless no-op | nRF5340 netcore runs `hci_ipc` for BLE | nRF5340 netcore runs `hci_ipc` for BLE |
@@ -234,9 +239,15 @@ get_filename_component(ZEGO_LED_DIR           ${CMAKE_CURRENT_SOURCE_DIR}/../led
 get_filename_component(ZEGO_WIFI_DIR          ${CMAKE_CURRENT_SOURCE_DIR}/../wifi          REALPATH)
 get_filename_component(ZEGO_NETWORK_DIR       ${CMAKE_CURRENT_SOURCE_DIR}/../network       REALPATH)
 get_filename_component(ZEGO_WIFI_BLE_PROV_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../wifi_ble_prov REALPATH)
+get_filename_component(ZEGO_MEMONITOR_DIR     ${CMAKE_CURRENT_SOURCE_DIR}/../memonitor     REALPATH)
+get_filename_component(ZEGO_UX_DIR            ${CMAKE_CURRENT_SOURCE_DIR}/../ux            REALPATH)
+get_filename_component(ZEGO_NTP_DIR           ${CMAKE_CURRENT_SOURCE_DIR}/../ntp           REALPATH)
+get_filename_component(ZEGO_FACTORY_RESET_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../factory_reset REALPATH)
 list(APPEND EXTRA_ZEPHYR_MODULES
   ${ZEGO_BUTTON_DIR} ${ZEGO_LED_DIR} ${ZEGO_WIFI_DIR}
   ${ZEGO_NETWORK_DIR} ${ZEGO_WIFI_BLE_PROV_DIR}
+  ${ZEGO_MEMONITOR_DIR} ${ZEGO_UX_DIR} ${ZEGO_NTP_DIR}
+  ${ZEGO_FACTORY_RESET_DIR}
 )
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 ```

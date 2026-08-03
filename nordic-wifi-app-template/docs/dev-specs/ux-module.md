@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Module | `zego/ux` (formerly `app_ux`) |
-| Version | 2026-07-02-00-00 |
+| Version | 2026-08-03-13-40 |
 | Status | Superseded — moved |
 
 ---
@@ -30,6 +30,15 @@ Summary of what changed:
   `zego_ux_on_long_press()`) that applications may override individually,
   following the same weak-hook pattern as `zego/network`'s
   `zego_on_net_event_*()` callbacks.
+
+> **2026-08-03 update (FR-109)**: the UX gesture button's long press (3 s,
+> mode cycle) now shares the button with a longer 10 s hold tier that triggers
+> factory reset, via the button brick's two-tier `BUTTON_LONGER_PRESS` gesture.
+> The 3 s `BUTTON_LONG_PRESS` is guarded — it fires at release instead of at
+> 3 s — so a 10 s hold can supersede it without the device rebooting first. See
+> [`zego/bricks/button/docs/button-spec.md`](../../../bricks/button/docs/button-spec.md)
+> ("Two-Tier Hold Gesture") and
+> [`zego/bricks/factory_reset/docs/factory-reset-spec.md`](../../../bricks/factory_reset/docs/factory-reset-spec.md).
 
 No runtime behaviour changed for existing consumers of
 `nordic-wifi-app-template` — this was a structural move plus the weak-hook

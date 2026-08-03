@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Project | nordic-wifi-app-template |
-| Version | 2026-07-01-10-54 |
-| PRD Version | 2026-07-01-10-50 |
+| Version | 2026-08-03-13-40 |
+| PRD Version | 2026-08-03-13-29 |
 | NCS Version | v3.3.0 |
 | Target Board(s) | nRF54LM20DK + nRF7002EB2, nRF7002DK, nRF5340 Audio DK + nRF7002EK |
 | Status | Current |
@@ -17,6 +17,7 @@
 
 | Version | Summary of changes |
 |---|---|
+| 2026-08-03-13-40 | Updated to PRD v2026-08-03-13-29: added FR-109 factory reset. New design decisions: (1) `zego/bricks/factory_reset/` added as a 9th module (registers `EXTRA_ZEPHYR_MODULES` in CMakeLists); (2) button-brick two-tier hold gesture (`CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS=10000`) lets one button serve both the 3 s mode cycle and the 10 s factory reset — the 3 s `BUTTON_LONG_PRESS` is guarded (fires at release) so the 10 s `BUTTON_LONGER_PRESS` can supersede it; (3) factory reset deliberately shares `zego/ux`'s gesture button (`CONFIG_ZEGO_UX_BUTTON_IDX`, 0; 4 on Audio DK) — no separate button needed. `1-architecture.md` and `ux-module.md` updated — see their own changelogs. |
 | 2026-07-02-00-00 | `ux` moved from an in-tree app module (`src/modules/ux/`, `CONFIG_APP_UX_MODULE`) to a first-class zego brick (`zego/bricks/ux/`, `CONFIG_ZEGO_UX`). Its Button 0 gesture actions (single click, double-click, long press) are now `__weak` functions apps can override individually, following the same pattern as `zego/network`'s `zego_on_net_event_*` hooks. The module now owns its own `ZEGO_UX_WIFI_STATE_CHAN` instead of the app-level `APP_WIFI_STATE_CHAN`; `net_event_app.c` publishes to it directly. See [ux-spec.md](../../../bricks/ux/docs/ux-spec.md). |
 | 2026-07-01-10-54 | Updated to PRD v2026-07-01-10-50: disconnection-handling overhaul (FR-003, FR-005, FR-006, FR-105, FR-107). Added 2 design decisions (below): P2P_GC auto-pairing at boot, and the "retry indefinitely, BLINK only when impossible" LED philosophy. `network-spec.md`, `ux-module.md`, and `1-architecture.md` updated — see their own changelogs for details. |
 | 2026-06-29-23-06 | Updated to PRD v2026-06-29-23-06: default-mode design-decision row corrected to STA (matches prj.conf); validation-found doc fix. |
@@ -55,6 +56,7 @@ For product requirements, see [`docs/pm-prd/PRD.md`](../pm-prd/PRD.md).
 | [zego/button — button-spec.md](https://github.com/chshzh/zego/blob/main/modules/button/docs/button-spec.md) | Gesture detection (click, double-click, long press), `BUTTON_CHAN` | FR-101 |
 | [zego/led — led-spec.md](https://github.com/chshzh/zego/blob/main/modules/led/docs/led-spec.md) | Per-LED state machine (static, blink, breathe, rotate), `LED_CMD_CHAN` | FR-102 |
 | [ux-spec.md](../../../bricks/ux/docs/ux-spec.md) | UX gesture button (board-configurable index `CONFIG_ZEGO_UX_BUTTON_IDX`; mode-aware double-click: BLE prov toggle or P2P pairing trigger, each a `__weak` override point), LED 0 Wi-Fi state machine incl. pairing BREATHE (`ZEGO_UX_WIFI_STATE_PAIRING`), `ZEGO_UX_WIFI_STATE_CHAN` definition | FR-104, FR-105, FR-106, FR-107 |
+| [factory-reset-spec.md](../../../bricks/factory_reset/docs/factory-reset-spec.md) | Factory reset orchestration — erases Wi-Fi credentials + saved Wi-Fi mode + P2P GO MAC, reboots. `zego_factory_reset()` API, `zego_factory_reset` shell command, `BUTTON_LONGER_PRESS` button trigger | FR-109 |
 
 ---
 
@@ -83,6 +85,9 @@ For product requirements, see [`docs/pm-prd/PRD.md`](../pm-prd/PRD.md).
 | BLE provisioner mode gate | `wifi_ble_prov_init()` exits early when mode ≠ STA | Prevents BLE GATT notification spam in P2P and SoftAP modes; module remains compiled-in so runtime mode switch to STA still works |
 | LED retry philosophy | ROTATE for as long as any automatic reconnect/pairing retry is in progress; fast BLINK reserved for the single case where reconnection is structurally impossible (STA, zero stored credentials) | BLINK on every disconnect (the prior behavior) misrepresented transient AP reboots and out-of-range periods as an error needing attention, when the firmware was already about to retry on its own. Narrowing BLINK's meaning to "action needed" makes it an actionable signal again. |
 | P2P_GC auto-pairing at boot | With no saved GO, `wifi_run_p2p_gc_mode()` starts pairing discovery immediately (no button press) and retries indefinitely; the double-click gesture remains available for manual (re-)pairing | The original button-only design (FR-107, 2026-06-29) required a physical gesture even for a device with no prior pairing, which is unnecessary friction when there is only one sensible action (find a GO and join it). The double-click stays useful for re-pairing with a different GO. |
+| Factory reset as a dedicated zego brick | New `zego/bricks/factory_reset/` module orchestrates erasing Wi-Fi credentials + saved Wi-Fi mode + P2P GO MAC via small public APIs owned by `zego/wifi` (`zego_wifi_mode_factory_reset()`) and `zego/network` (`wifi_p2p_reset_go_mac()`), then reboots | Keeps state ownership with the module that persists it; no forking of shared bricks; provides both a shell command (`zego_factory_reset`) and a button trigger for the same action |
+| Two-tier hold gesture (guarded long press) | `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS=10000` enables a second hold tier: 3 s hold = Wi-Fi mode cycle (guarded — `BUTTON_LONG_PRESS` fires at release, not at 3 s), 10 s hold = factory reset (`BUTTON_LONGER_PRESS` fires while still held) | A naive "hold longer on the same button" can't work, because `zego/ux`'s `BUTTON_LONG_PRESS` reboots at 3 s. Guarding the short tier to release is what lets one button serve both. See `zego/bricks/button/docs/button-spec.md` ("Two-Tier Hold Gesture") |
+| Factory reset shares the UX gesture button | `CONFIG_ZEGO_FACTORY_RESET_BUTTON_IDX=0` (same as `CONFIG_ZEGO_UX_BUTTON_IDX`, except 4 on Audio DK) — no separate button needed | The two-tier guarded gesture above makes this safe: the 10 s hold supersedes the 3 s one, so a separate physical button is unnecessary |
 
 ---
 
@@ -106,6 +111,7 @@ For product requirements, see [`docs/pm-prd/PRD.md`](../pm-prd/PRD.md).
 | FR-106 BLE prov double-click (STA/SoftAP only) | [ux-module.md](ux-module.md) | Specified |
 | FR-107 P2P_GC button pairing + NVS reconnect | [network-spec.md](../../network/docs/network-spec.md) + [ux-module.md](ux-module.md) | Specified |
 | FR-108 *(removed — superseded by FR-107 pairing)* | — | Retired |
+| FR-109 Factory reset (button hold ≥ 10 s or shell command) | [factory-reset-spec.md](../../../bricks/factory_reset/docs/factory-reset-spec.md) + [button-spec.md](../../../bricks/button/docs/button-spec.md) | Specified |
 
 ---
 
