@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Module | `zego/ux` (formerly `app_ux`) |
-| Version | 2026-08-03-13-40 |
+| Version | 2026-08-03-15-25 |
 | Status | Superseded — moved |
 
 ---
@@ -31,7 +31,7 @@ Summary of what changed:
   following the same weak-hook pattern as `zego/network`'s
   `zego_on_net_event_*()` callbacks.
 
-> **2026-08-03 update (FR-109)**: the UX gesture button's long press (3 s,
+> **2026-08-03 update (FR-109)**: the Wi-Fi control button's long press (3 s,
 > mode cycle) now shares the button with a longer 10 s hold tier that triggers
 > factory reset, via the button brick's two-tier `BUTTON_LONGER_PRESS` gesture.
 > The 3 s `BUTTON_LONG_PRESS` is guarded — it fires at release instead of at

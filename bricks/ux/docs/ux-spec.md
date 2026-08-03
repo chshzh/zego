@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Module | `zego/ux` |
-| Version | 2026-07-03-13-55 |
+| Version | 2026-08-03-15-25 |
 | PRD Version | N/A (standalone library module) |
 | NCS Version | v3.3.0 |
 | Target Board(s) | nRF54LM20DK + nRF7002EB2, nRF7002DK, nRF5340 Audio DK + nRF7002EK |
@@ -17,6 +17,7 @@
 
 | Version | Summary of changes |
 |---|---|
+| 2026-08-03-15-25 | Renamed "UX gesture button" → **Wi-Fi control button** in §5 heading and prose (Kconfig symbol `CONFIG_ZEGO_UX_BUTTON_IDX` and code unchanged — terminology only, since every gesture on this button controls Wi-Fi behavior). |
 | 2026-07-03-13-55 | **Startup banner moved here from `zego/wifi`.** `zego_wifi_print_banner()` → `zego_ux_print_banner()`, called once from the application's `main()`. Internally split into `banner_fw_info()`, `banner_compiled_zego_modules()`, `banner_compiled_app_modules()` (new `__weak` override point, no-op default, for the application's own non-zego modules), and `banner_wifi_modes_instructions()` (formerly `zego/wifi`'s `zego_banner_wifi_info()`). `zego/wifi` no longer has any banner code. See §9. |
 | 2026-07-02-00-00 | **Moved from `nordic-wifi-app-template/src/modules/ux/` to `zego/bricks/ux/` as a first-class zego brick.** `CONFIG_APP_UX_*` Kconfig symbols renamed to `CONFIG_ZEGO_UX_*`. The module now owns its own zbus channel `ZEGO_UX_WIFI_STATE_CHAN` (`struct zego_ux_wifi_state_msg`, `enum zego_ux_wifi_state`) instead of depending on the app-level `APP_WIFI_STATE_CHAN` / `messages.h` — apps publish to this channel from their `zego/network` weak-hook overrides (see `net_event_app.c`). The three Button 0 gesture actions (single click, double-click, long press) are now `__weak` functions (`zego_ux_on_single_click()`, `zego_ux_on_double_click()`, `zego_ux_on_long_press()`) with the previous behaviour kept as the default — apps can override any one of them with a strong definition to fully replace that gesture's action, following the same weak-hook pattern as `zego/network`'s `zego_on_net_event_*()` callbacks. No behavioural change for existing app-template consumers. |
 | 2026-07-01-10-54 | Updated to PRD v2026-07-01-10-50: (1) `APP_WIFI_STATE_ERROR` (fast BLINK) is now driven by `zego_on_net_event_wifi_disconnect(false)` specifically — the STA-zero-stored-credentials case — instead of firing on every disconnect; a disconnect that will auto-retry now publishes `APP_WIFI_STATE_CONNECTING` (`zego_on_net_event_wifi_disconnect(true)`) so LED 0 ROTATEs instead. P2P_GC never reaches `ERROR` since it always retries. (2) P2P pairing BREATHE now also covers auto-started pairing (no saved GO at boot), not just the double-click-triggered case — no state-machine change, since both paths already published the same `APP_WIFI_STATE_PAIRING`. (3) Restructured §4 from a single state-keyed table into a state→effect table plus a new effect→per-board-LED-index table (with exact Kconfig symbols), replacing the prose board-difference notes, for easier scanning given how differently the nRF5340 Audio DK maps effects to physical LEDs. |
@@ -143,11 +144,12 @@ void zego_ux_on_long_press(void)
 
 ---
 
-## 5. UX Gesture Button & Gesture Map
+## 5. Wi-Fi Control Button & Gesture Map
 
-All gestures are carried by a single **UX gesture button**, selected by
-`CONFIG_ZEGO_UX_BUTTON_IDX` (default `0`; `4` / BTN5 on the nRF5340 Audio DK). The handler
-ignores `BUTTON_CHAN` events whose `button_number != CONFIG_ZEGO_UX_BUTTON_IDX`.
+All gestures are carried by a single **Wi-Fi control button** (internally the UX
+gesture button), selected by `CONFIG_ZEGO_UX_BUTTON_IDX` (default `0`; `4` / BTN5 on
+the nRF5340 Audio DK). The handler ignores `BUTTON_CHAN` events whose
+`button_number != CONFIG_ZEGO_UX_BUTTON_IDX`.
 
 | Gesture | Threshold | Default action (weak hook) |
 |---------|-----------|------------------------------|

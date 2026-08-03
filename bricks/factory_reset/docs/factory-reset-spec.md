@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Project | zego/factory_reset (standalone library module) |
-| Version | 2026-08-03-13-23 |
+| Version | 2026-08-03-15-25 |
 | PRD Version | N/A (standalone library module) |
 | NCS Version | v3.4.0 |
 | Target Board(s) | nRF7002DK, nRF54LM20DK, nRF5340 Audio DK |
@@ -23,6 +23,7 @@
 | 2026-07-31-00-00 | Initial module: erases Wi-Fi credentials, saved Wi-Fi mode, and learned P2P GO MAC via `zego_factory_reset()`; shell command + dedicated button-hold trigger; build-verified on nRF7002DK with and without the `wifi-p2p` snippet. |
 | 2026-08-03-13-20 | Replaced the custom hold-timer button trigger with the button brick's new two-tier `BUTTON_LONGER_PRESS` gesture. `ZEGO_FACTORY_RESET_HOLD_MS` removed (hold duration now comes from `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS`), `ZEGO_FACTORY_RESET_BUTTON_IDX` default changed 1→0 (now shares the UX gesture button deliberately, via the guarded long press). This is what actually lets one button serve both the 3 s mode-cycle and the longer factory-reset hold — the 3 s tier's action is deferred to release instead of rebooting at 3 s. See `zego/bricks/button/docs/button-spec.md` ("Two-Tier Hold Gesture"). |
 | 2026-08-03-13-23 | Reformatted Document Information header to `MODULE_TEMPLATE.md` (added Project / NCS Version / Target Board(s) rows, replaced the single `Module` row) and added an explicit Error Handling section; no behavior changes. |
+| 2026-08-03-15-25 | Renamed "UX gesture button" / "gesture button" → **Wi-Fi control button** in prose (Kconfig symbols `CONFIG_ZEGO_UX_BUTTON_IDX` / `CONFIG_ZEGO_FACTORY_RESET_BUTTON_IDX` unchanged — terminology only). |
 
 ---
 
@@ -140,7 +141,7 @@ Implemented as a `BUTTON_CHAN` listener matching
 no own hold-duration Kconfig, no new gesture. `zego/button` does the gesture
 classification.
 
-> **Why this shares the gesture button instead of needing a dedicated one**:
+> **Why this shares the Wi-Fi control button instead of needing a dedicated one**:
 > a naive "just hold longer on the same button" can't work, because
 > `zego/ux`'s `BUTTON_LONG_PRESS` handler (on `CONFIG_ZEGO_UX_BUTTON_IDX`)
 > reboots at `CONFIG_ZEGO_BUTTON_LONG_PRESS_MS` (3 s) — before any longer hold

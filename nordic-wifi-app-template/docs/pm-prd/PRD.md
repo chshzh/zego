@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Product Name | Nordic Wi-Fi App Template |
-| Version | 2026-08-03-13-29 |
+| Version | 2026-08-03-15-23 |
 | NCS Version | v3.3.0 |
 | Target Board(s) | nRF54LM20DK + nRF7002EB2, nRF7002DK, nRF5340 Audio DK + nRF7002EK |
 | Status | Draft |
@@ -34,6 +34,7 @@
 | 2026-07-01-10-38 | Disconnection-handling overhaul across all four Wi-Fi modes (FR-003, FR-005, FR-006, FR-105, FR-107 updated): (1) STA now retries stored-credential reconnection indefinitely after any runtime disconnect, on every board — previously this only worked when BLE provisioning was compiled in (nRF54LM20DK); (2) LED 0 fast BLINK is now reserved for the single case where reconnection is genuinely not possible (STA with zero stored networks) — any in-progress retry (STA or P2P_GC, any disconnect reason) now shows ROTATE instead; (3) P2P_GC with no saved GO now auto-starts pairing discovery at boot with no button press required, and pairing (automatic or double-click-triggered) now retries indefinitely instead of giving up after a bounded number of discovery cycles; (4) documented that P2P_GO expects exactly one P2P_GC client (informational — not enforced in code) and the ~5 minute worst-case SoftAP/P2P_GO client-loss detection latency (relies on the AP's inactivity timeout when a client disappears without a clean disconnect); (5) corrected stale "WPS PIN 12345678" wording to **WPS PBC** throughout — the implemented pairing mechanism (PBC) diverged from this doc after the 2026-06-30-13-00 UX-spec correction, which was never propagated here. |
 | 2026-07-01-10-50 | Restructured the §2.2 LED 0 table from state-first to **effect-first** (ROTATE / Solid ON / BREATHE / Fast BLINK as rows, one column per board) — the nRF5340 Audio DK lights different physical LEDs (RGB2 only) than the other two boards for the same effect, which the old state-first table plus a bolted-on board-differences note made harder to scan. Per-board LED indices verified directly against `CONFIG_APP_UX_ROTATE_FIRST_LED/COUNT/CONNECTED_LED/PAIRING_LED_IDX/ERROR_LED_IDX` Kconfig defaults and board `.conf` overrides (values unchanged, presentation only). |
 | 2026-08-03-13-29 | Added FR-109 (P1): factory reset via a long button hold (≥ 10 s) or shell command — erases stored Wi-Fi credentials, saved Wi-Fi mode, and P2P GO MAC, then reboots to the fresh-flash state. Also added a new row to the §2.2 gesture table for the 10 s hold. The 10 s hold is deliberately distinct from the 3 s mode-cycle gesture on the same button: the 3 s gesture fires only on release when released before 10 s (guarded), and is superseded by the 10 s hold. |
+| 2026-08-03-15-23 | Renamed "UX gesture button" → **Wi-Fi control button** throughout (§2.2 heading/table, FR-104, FR-109) — every gesture on this button controls Wi-Fi behavior (status, provisioning, pairing, mode, factory reset), so the user-facing name now describes what it does rather than which internal module owns it. No behavior change; internal Kconfig symbol (`CONFIG_ZEGO_UX_BUTTON_IDX`) and code are unchanged. |
 
 ---
 
@@ -100,17 +101,19 @@ Starting a new nRF7x Wi-Fi project from a blank Zephyr sample requires setting u
 
 All buttons publish `BUTTON_CHAN` events. All LEDs accept `LED_CMD_CHAN` commands.
 
-#### UX gesture button
+#### Wi-Fi control button
 
-The **UX gesture button** carries all the gestures below. Its index is board-specific:
+The **Wi-Fi control button** (internally the UX gesture button) carries all the
+gestures below — every one of them controls Wi-Fi behavior (status, provisioning,
+pairing, mode, or factory reset). Its index is board-specific:
 
-| Board | UX gesture button |
+| Board | Wi-Fi control button |
 |---|---|
 | nRF54LM20DK + nRF7002EB2 | BUTTON0 (idx 0) |
 | nRF7002DK | Button 1 / SW0 (idx 0) |
 | nRF5340 Audio DK + nRF7002EK | **BTN5 (idx 4)** |
 
-> On the nRF5340 Audio DK the UX gesture button is **BTN5 (idx 4)**, not VOL- (idx 0).
+> On the nRF5340 Audio DK the Wi-Fi control button is **BTN5 (idx 4)**, not VOL- (idx 0).
 
 | Gesture | Action | Boards |
 |---------|--------|--------|
@@ -169,12 +172,12 @@ Organized by **effect** rather than by state, since which physical LED(s) light 
 | FR-101 | developer | read button events via `BUTTON_CHAN` | I can add button-driven application logic immediately | Button press publishes correct `button_msg` on `BUTTON_CHAN` |
 | FR-102 | developer | control LEDs via `LED_CMD_CHAN` | I can add LED feedback immediately | `LED_CMD_CHAN` message changes LED state |
 | FR-103 | developer | monitor heap and thread stack watermarks periodically | I detect memory leaks and stack overflows early | `zego/memonitor` brick samples all `k_heap` instances and thread stack HWMs every `CONFIG_ZEGO_MEMONITOR_INTERVAL_MS` (default 5 s) and publishes a `MEMONITOR_CHAN` zbus event; ZView live monitoring enabled when `CONFIG_ZEGO_MEMONITOR_ZVIEW=y` |
-| FR-104 | evaluator | cycle Wi-Fi mode with a long button press | I can switch modes without a UART shell | The UX gesture button (idx 0; **BTN5/idx 4 on nRF5340 Audio DK**) held ≥ 3 s → next mode saved to NVS → device reboots into new mode |
+| FR-104 | evaluator | cycle Wi-Fi mode with a long button press | I can switch modes without a UART shell | The Wi-Fi control button (idx 0; **BTN5/idx 4 on nRF5340 Audio DK**) held ≥ 3 s → next mode saved to NVS → device reboots into new mode |
 | FR-105 | evaluator | see Wi-Fi connection state on LED 0 | I can tell at a glance whether the device is connected or still trying | (1) ROTATE while connecting, and **for as long as any automatic reconnect or pairing retry is in progress** (STA or P2P_GC, regardless of disconnect reason — these retries never give up on their own); (2) solid ON when connected (STA/P2P) or once the first SoftAP/P2P_GO client joins; (3) ROTATE again when the last SoftAP/P2P_GO client leaves; (4) **BREATHE during BLE provisioning OR while P2P pairing is in progress** (GO window open, or GC discovering/joining — whether pairing was started automatically at boot or via double-click), reverting to the normal state when pairing ends; (5) fast BLINK **only when reconnection is not possible at all** — today the only such case is STA with zero stored Wi-Fi networks (P2P_GC always keeps retrying, so it never shows BLINK); on nRF5340 Audio DK ROTATE uses RGB2 only ([3,4,5]), connected state shows solid green on RGB2 (index 4), and BLE prov / P2P pairing BREATHE on index 5 (blue channel only) |
 | FR-106 | evaluator | toggle BLE provisioning with a double-click (nRF54LM20DK) | I can enter/exit provisioning mode without the shell | In STA/SoftAP modes, double-click on Button 0 toggles BLE provisioning advertising; in P2P_GO/P2P_GC modes the same gesture triggers P2P pairing instead (see FR-006 / FR-107) |
 | FR-107 | developer | have a P2P_GC find and pair with a P2P_GO automatically, or on demand with a button press, and reconnect after reboot | I can use P2P without configuring a GO MAC at build time, and without needing a button press just to get connected | (1) no target-GO-MAC Kconfig is required; (2) a freshly-flashed P2P_GC with no saved GO **automatically starts pairing discovery at boot** — no button press required — and keeps retrying discovery indefinitely until a GO is found and joined; (3) a double-click on Button 0 also (re-)starts the same discovery-and-join process at any time, e.g. to pair with a different GO; (4) pairing connects via WPS PBC (`pbc --join`) to the GO currently in its pairing window → static IP 192.168.7.2/24 assigned and `zego_on_net_event_dhcp_bound()` called within ~30 s of finding a candidate GO; (5) on success the GO's MAC is saved to NVS; (6) on disconnect from a saved GO the device reconnects automatically, retrying indefinitely; (7) after a power cycle the device reconnects to the saved GO with no user interaction (both devices powered and in range) within ~30 s; (8) a new double-click pairing overwrites the saved GO MAC; (9) LED 0 ROTATEs while reconnecting to a saved GO, and BREATHEs for the entire duration of any pairing attempt, automatic or button-triggered (see FR-105) |
 | FR-108 | — | *(removed)* MAC-prefix / target-MAC auto-select | superseded by runtime button pairing (FR-107) | The `CONFIG_ZEGO_WIFI_P2P_GC_TARGET_GO_MAC` Kconfig and its exact-MAC and prefix-RSSI auto-connect modes are removed; the GO is now selected at runtime via the pairing gesture and remembered in NVS |
-| FR-109 | evaluator / developer | factory-reset the device with a long button hold (≥ 10 s) or a shell command | I can wipe all stored Wi-Fi configuration and return the device to its just-flashed state without reflashing firmware | (1) holding the UX gesture button (idx 0; **BTN5/idx 4 on nRF5340 Audio DK**) for ≥ 10 s erases stored Wi-Fi credentials, the saved Wi-Fi mode, and the P2P GO MAC, then reboots — after reboot the device is in STA mode with no stored networks (same as a fresh flash); (2) the 10 s hold is distinct from the 3 s mode-cycle gesture on the same button: holding ≥ 10 s does not also cycle the mode (the 3 s gesture fires only on release when released before 10 s); (3) the same full reset is also available as the shell command `zego_factory_reset` (and individual state groups can be erased selectively via `zego_factory_reset <wifi_cred\|wifi_mode\|p2p_go_mac>`); (4) after reset LED 0 shows the normal boot/connecting ROTATE state, not the error/fast-BLINK state (FR-105) |
+| FR-109 | evaluator / developer | factory-reset the device with a long button hold (≥ 10 s) or a shell command | I can wipe all stored Wi-Fi configuration and return the device to its just-flashed state without reflashing firmware | (1) holding the Wi-Fi control button (idx 0; **BTN5/idx 4 on nRF5340 Audio DK**) for ≥ 10 s erases stored Wi-Fi credentials, the saved Wi-Fi mode, and the P2P GO MAC, then reboots — after reboot the device is in STA mode with no stored networks (same as a fresh flash); (2) the 10 s hold is distinct from the 3 s mode-cycle gesture on the same button: holding ≥ 10 s does not also cycle the mode (the 3 s gesture fires only on release when released before 10 s); (3) the same full reset is also available as the shell command `zego_factory_reset` (and individual state groups can be erased selectively via `zego_factory_reset <wifi_cred\|wifi_mode\|p2p_go_mac>`); (4) after reset LED 0 shows the normal boot/connecting ROTATE state, not the error/fast-BLINK state (FR-105) |
 
 ---
 

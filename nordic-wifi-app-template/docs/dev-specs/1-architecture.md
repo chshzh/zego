@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Project | nordic-wifi-app-template |
-| Version | 2026-08-03-13-40 |
-| PRD Version | 2026-08-03-13-29 |
+| Version | 2026-08-03-15-25 |
+| PRD Version | 2026-08-03-15-23 |
 | NCS Version | v3.3.0 |
 | Target Board(s) | nRF54LM20DK + nRF7002EB2, nRF7002DK, nRF5340 Audio DK + nRF7002EK |
 | Status | Current |
@@ -26,6 +26,7 @@
 | 2026-06-29-21-44 | Updated to PRD v2026-06-29-21-44: P2P pairing UX — added NVS settings key `net/p2p_gc_go_mac` (learned GO MAC, network brick's own `"net"` subtree) to the Wi-Fi mode selector section; module map and weak-hook mode column P2P_CLIENT→P2P_GC; noted UX→network `wifi_p2p_start_pairing()` call. |
 | 2026-06-30-13-04 | Updated to PRD v2026-06-30-13-00: added 7th weak hook `zego_on_net_event_p2p_pairing(bool)` (drives `APP_WIFI_STATE_PAIRING` → LED BREATHE on both roles); noted board-configurable UX gesture button (`CONFIG_APP_UX_BUTTON_IDX`, =4 on Audio DK). Debug-session reconcile: P2P WPS method is PBC; `CONFIG_WIFI_NM_WPA_SUPPLICANT_GLOBAL_HEAP=y` (system heap) required for the P2P_GO WPS Registrar. |
 | 2026-07-01-10-54 | Updated to PRD v2026-07-01-10-50: `zego_on_net_event_wifi_disconnect()` gains a `bool will_retry` parameter (§3.1); clarified the SoftAP TODO log format's "/3" is SoftAP-specific and does not apply to P2P_GO's client count; added §5 note on P2P_GC auto-pairing at boot. See `network-spec.md` and `ux-module.md` for the full disconnection-handling and LED-trigger changes. |
+| 2026-08-03-15-25 | Updated to PRD v2026-08-03-15-23: renamed "UX gesture button" → "Wi-Fi control button" in the PRD; no content in this file needed changing beyond the PRD Version bump (this file already referred to the button by its Kconfig symbol, `CONFIG_ZEGO_UX_BUTTON_IDX`, not the old prose name). |
 | 2026-08-03-13-40 | Updated to PRD v2026-08-03-13-29: added `zego/bricks/factory_reset/` as a 9th module (`EXTRA_ZEPHYR_MODULES` + `CONFIG_ZEGO_FACTORY_RESET=y`). Added `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS=10000` two-tier hold gesture to §7 Board Differences: 3 s hold = mode cycle (guarded, fires at release), 10 s hold = factory reset (`BUTTON_LONGER_PRESS`, fires while still held). §2 Module Map and §9 CMakeLists.txt updated. |
 | 2026-07-03-13-55 | Startup banner moved from `zego/wifi` to `zego/bricks/ux` (`zego_wifi_print_banner()` → `zego_ux_print_banner()`), called from `main()`. `zego/wifi` now provides only the Wi-Fi mode selector. See `zego/bricks/ux/docs/ux-spec.md`. |
 
