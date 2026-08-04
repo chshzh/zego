@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Project | zego/factory_reset (standalone library module) |
-| Version | 2026-08-03-15-25 |
+| Version | 2026-08-04-10-02 |
 | PRD Version | N/A (standalone library module) |
 | NCS Version | v3.4.0 |
 | Target Board(s) | nRF7002DK, nRF54LM20DK, nRF5340 Audio DK |
@@ -24,6 +24,7 @@
 | 2026-08-03-13-20 | Replaced the custom hold-timer button trigger with the button brick's new two-tier `BUTTON_LONGER_PRESS` gesture. `ZEGO_FACTORY_RESET_HOLD_MS` removed (hold duration now comes from `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS`), `ZEGO_FACTORY_RESET_BUTTON_IDX` default changed 1→0 (now shares the UX gesture button deliberately, via the guarded long press). This is what actually lets one button serve both the 3 s mode-cycle and the longer factory-reset hold — the 3 s tier's action is deferred to release instead of rebooting at 3 s. See `zego/bricks/button/docs/button-spec.md` ("Two-Tier Hold Gesture"). |
 | 2026-08-03-13-23 | Reformatted Document Information header to `MODULE_TEMPLATE.md` (added Project / NCS Version / Target Board(s) rows, replaced the single `Module` row) and added an explicit Error Handling section; no behavior changes. |
 | 2026-08-03-15-25 | Renamed "UX gesture button" / "gesture button" → **Wi-Fi control button** in prose (Kconfig symbols `CONFIG_ZEGO_UX_BUTTON_IDX` / `CONFIG_ZEGO_FACTORY_RESET_BUTTON_IDX` unchanged — terminology only). |
+| 2026-08-04-10-02 | Fixed link failure on STA-only consumers (`CONFIG_ZEGO_WIFI_MODE_SELECTOR=n`): `zego_factory_reset()`'s unconditional call to `zego_wifi_mode_factory_reset()` had no definition when the mode selector isn't compiled in. Added a no-op stub in `zego/bricks/wifi`'s `wifi.c` (STA-only branch) — see wifi-spec.md changelog. No API or behavior change for multi-mode (AP/P2P) consumers. |
 
 ---
 

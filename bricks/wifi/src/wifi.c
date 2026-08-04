@@ -40,4 +40,14 @@ static int wifi_sta_mode_init(void)
 }
 
 SYS_INIT(wifi_sta_mode_init, APPLICATION, 0);
+
+/* STA-only build: no saved mode in NVS to erase (wifi_mode_selector.c, the
+ * only writer of "app/zego_wifi_mode", isn't compiled in). Matches
+ * wifi_p2p_reset_go_mac()'s no-op-when-not-compiled-in pattern in
+ * zego/bricks/network so zego/bricks/factory_reset can call this
+ * unconditionally regardless of ZEGO_WIFI_MODE_SELECTOR. */
+int zego_wifi_mode_factory_reset(void)
+{
+	return 0;
+}
 #endif /* !CONFIG_ZEGO_WIFI_MODE_SELECTOR */

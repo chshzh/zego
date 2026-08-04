@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Module | `zego/app_main` |
-| Version | 2026-06-29-21-44 |
+| Version | 2026-08-04-10-02 |
 | PRD Version | N/A (standalone library module) |
 | Status | Stable |
 
@@ -18,6 +18,7 @@
 | 2026-06-04-00-00 | Initial module spec — banner merged in from zego/banner; Wi-Fi mode selector; shell command; NVS persistence |
 | 2026-06-05-09-31 | Added nRF5340 Audio DK + nRF7002EK to Supported Hardware table |
 | 2026-06-29-21-44 | Naming alignment P2P_CLIENT→P2P_GC: `enum zego_wifi_mode` value `ZEGO_WIFI_MODE_P2P_GC`, shell token `p2p_gc`, mode-selector prose. NOTE: the startup-banner P2P connection instructions (printed by `wifi.c`) will be rewritten in implementation to describe button-triggered WPS PIN (12345678) pairing instead of the removed target-GO-MAC config (see network-spec / PRD FR-006/FR-107). |
+| 2026-08-04-10-02 | Added `zego_wifi_mode_factory_reset()` no-op stub to the `!CONFIG_ZEGO_WIFI_MODE_SELECTOR` (STA-only) branch of `wifi.c`, alongside the existing `zego_wifi_get_mode()` stub there. `zego/bricks/factory_reset` (v3.4.0.3) calls this symbol unconditionally; STA-only consumers linked against `CONFIG_ZEGO_FACTORY_RESET=y` without it. Mirrors `wifi_p2p_reset_go_mac()`'s no-op-when-not-compiled-in pattern in `zego/bricks/network` — nothing is persisted to erase when the mode selector isn't compiled in. |
 
 ---
 
