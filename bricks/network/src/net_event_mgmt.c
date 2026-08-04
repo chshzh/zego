@@ -544,7 +544,7 @@ void __weak zego_on_net_event_wifi_ap_sta_connected(int sta_count)
 #if IS_ENABLED(CONFIG_ZEGO_UX)
 	if (sta_count >= 1) {
 		struct zego_ux_wifi_state_msg msg = {
-			.mode = ZEGO_WIFI_MODE_SOFTAP,
+			.mode = active_mode,
 			.state = ZEGO_UX_WIFI_STATE_CONNECTED,
 		};
 
