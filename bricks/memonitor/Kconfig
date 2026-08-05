@@ -18,6 +18,12 @@ config ZEGO_MEMONITOR
 	  Enable ZEGO_MEMONITOR_ZVIEW to auto-select the Kconfig symbols that
 	  ZView needs (INIT_STACKS, THREAD_MONITOR, etc.).
 
+	  Do NOT enable in applications with sub-millisecond deadlines. Sampling
+	  calls k_thread_foreach(), which holds the scheduler lock while every
+	  thread stack is scanned for its watermark, blocking scheduling for
+	  milliseconds each interval. This corrupted I2S audio in
+	  nordic-wifi-audio without tripping any counter. Use ZView instead.
+
 if ZEGO_MEMONITOR
 
 config ZEGO_MEMONITOR_ZVIEW

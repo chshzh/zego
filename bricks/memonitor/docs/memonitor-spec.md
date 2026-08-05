@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Module | `zego/bricks/memonitor` |
-| Version | 2026-06-19-11-24 |
+| Version | 2026-08-05-15-05 |
 | PRD Version | N/A (standalone library brick) |
 | NCS Version | v3.3.0 |
 | Status | Validated (migrated from nordic-wifi-webdash) |
@@ -19,6 +19,33 @@
 | 2026-06-18-00-00 | Initial spec — migrated from `nordic-wifi-webdash/src/modules/memonitor` after in-app validation. Renamed Kconfig prefix `APP_MEMONITOR_*` → `ZEGO_MEMONITOR_*`. |
 | 2026-06-19-09-04 | Added separate sub-configs: `ZEGO_MEMONITOR_HEAP_MONITOR`, `ZEGO_MEMONITOR_THREAD_MONITOR`, `ZEGO_MEMONITOR_ZVIEW`. Heap/thread sampling and ZView dependencies are now independently controllable. Public API stubs added for disabled sub-features. |
 || 2026-06-19-11-24 | Added `ZEGO_MEMONITOR_LOG_PERIODIC` — optional UART log of all heap HWMs and thread stack watermarks on each sample interval. Default `n` (log format strings consume flash). Enable on flash-rich boards (nRF54LM20DK); leave `n` on nRF7002DK. |
+|| 2026-08-05-15-05 | Documented the real-time latency hazard: `k_thread_foreach()` holds the scheduler lock for the whole sampling pass. Do not enable in applications with sub-millisecond deadlines. |
+
+---
+
+## Real-time warning
+
+**Do not enable this brick in an application with a hard sub-millisecond deadline.**
+
+The sampler calls `k_thread_foreach()`, which holds the kernel scheduler spinlock for
+the entire iteration, and each thread's stack watermark is obtained by scanning that
+stack for its unused-fill pattern. Across a typical Wi-Fi application (~20 threads,
+several with large stacks) a single pass blocks scheduling for milliseconds, once
+every `CONFIG_ZEGO_MEMONITOR_INTERVAL_MS`.
+
+Observed in `nordic-wifi-audio` (2026-08-05): with the default 2000 ms interval, the
+pass delayed the 1 ms I2S callback past `audio_i2s_set_next_buf()`, so the I2S DMA
+re-sent its previous buffer. The repeated block loses no data, so every FIFO, packet
+and overrun counter stayed clean while the audio was audibly wrong — it presented as
+a click exactly every 2 seconds and took a long investigation to attribute.
+
+Note it is only audible on content whose period does not divide the audio block: a
+1 kHz tone at 48 kHz makes every 1 ms block byte-identical, so the repeat is
+undetectable, while 400 Hz clicks clearly. A clean-sounding test tone does not prove
+the absence of this fault.
+
+For such applications use `ZEGO_MEMONITOR_ZVIEW` instead, which reads the same
+watermarks over SWD without running anything on the target.
 
 ---
 
