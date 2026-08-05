@@ -4,7 +4,7 @@
  */
 
 /*
- * factory_reset.c — erase zego-persisted Wi-Fi state and reboot.
+ * factory_reset.c - erase zego-persisted Wi-Fi state and reboot.
  *
  * Ties together three independently-owned pieces of persisted state:
  *   - Wi-Fi credentials  → Zephyr's wifi_credentials_delete_all()
@@ -12,7 +12,7 @@
  *   - P2P GO MAC          → wifi_p2p_reset_go_mac()          (zego/network)
  *
  * Triggered by the 'zego_factory_reset' shell command and/or a
- * BUTTON_LONGER_PRESS gesture on the shared gesture button — see Kconfig
+ * BUTTON_LONGER_PRESS gesture on the shared gesture button - see Kconfig
  * (CONFIG_ZEGO_FACTORY_RESET_SHELL / CONFIG_ZEGO_FACTORY_RESET_BUTTON).
  */
 
@@ -104,20 +104,20 @@ static const char *target_to_str(enum zego_factory_reset_target targets)
 
 static void trigger_reset_and_reboot(enum zego_factory_reset_target targets)
 {
-	LOG_WRN("Factory reset '%s' — erasing:", target_to_str(targets));
+	LOG_WRN("Factory reset '%s' - erasing:", target_to_str(targets));
 
 	int ret = zego_factory_reset(targets);
 
 	if (ret) {
-		LOG_WRN("Factory reset finished with errors (first: %d) — rebooting anyway", ret);
+		LOG_WRN("Factory reset finished with errors (first: %d) - rebooting anyway", ret);
 	} else {
-		LOG_WRN("Factory reset '%s' complete — rebooting...", target_to_str(targets));
+		LOG_WRN("Factory reset '%s' complete - rebooting...", target_to_str(targets));
 	}
 
 	zego_factory_reset_on_triggered();
 
 	/* Force all pending deferred log messages to flush synchronously,
-	 * in this context, before the reboot — a fixed k_sleep() is not a
+	 * in this context, before the reboot - a fixed k_sleep() is not a
 	 * reliable way to wait for the log/shell backend to drain (e.g. the
 	 * shell serial backend's TX ring buffer is tiny by default). This is
 	 * the same mechanism Zephyr's own fault/reboot paths use. */
@@ -193,7 +193,7 @@ static void btn_listener_cb(const struct zbus_channel *chan)
 	const struct button_msg *msg = zbus_chan_const_msg(chan);
 
 	/* BUTTON_LONGER_PRESS already encodes both "which button" and "how long"
-	 * (CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS) — no separate hold timer is needed
+	 * (CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS) - no separate hold timer is needed
 	 * here. The gesture fires while still held, so the device resets
 	 * immediately at the threshold, before the user releases. */
 	if (msg->button_number == CONFIG_ZEGO_FACTORY_RESET_BUTTON_IDX &&

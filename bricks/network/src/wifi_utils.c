@@ -343,7 +343,7 @@ int wifi_setup_dhcp_server(void)
 	dhcp_server_started = true;
 	LOG_INF("DHCP server started with pool starting at 192.168.7.2");
 #else
-	LOG_WRN("DHCP server not compiled in — skipping server start");
+	LOG_WRN("DHCP server not compiled in - skipping server start");
 #endif
 	return 0;
 }
@@ -564,7 +564,7 @@ static struct k_work_delayable p2p_go_pair_window_work;
 /* Re-arm WPS PBC after this many seconds so the GO stays connectable. */
 #define P2P_GO_WPS_REARM_INTERVAL_S 300
 
-/* How long the LED breathes after a GO pairing double-click (UX cue only — the
+/* How long the LED breathes after a GO pairing double-click (UX cue only - the
  * GO actually stays connectable continuously). */
 #define P2P_GO_PAIR_WINDOW_S 120
 
@@ -845,7 +845,7 @@ int wifi_p2p_reset_go_mac(void)
 		have_saved_go = false;
 	}
 	if (had_saved_go) {
-		LOG_INF("  erased: learned P2P GO MAC — next P2P_GC entry starts fresh pairing");
+		LOG_INF("  erased: learned P2P GO MAC - next P2P_GC entry starts fresh pairing");
 	} else {
 		LOG_INF("  P2P GO MAC: none stored (already fresh)");
 	}
@@ -1110,7 +1110,7 @@ void wifi_p2p_gc_on_connect_result(bool success)
 		/* Persist the GO MAC so auto-reconnect works after reboot or
 		 * disconnect.  Only saves when a button-driven pairing learned
 		 * the MAC via peer discovery.  Manual 'wifi p2p connect' does
-		 * not save here — avoid NET_REQUEST_WIFI_IFACE_STATUS which
+		 * not save here - avoid NET_REQUEST_WIFI_IFACE_STATUS which
 		 * sends SIGNAL_POLL and times out in P2P_GC mode. */
 		if (p2p_pairing_active && have_pending_mac) {
 			K_SPINLOCK(&saved_go_lock) {
@@ -1241,7 +1241,7 @@ void wifi_p2p_start_pairing(void)
 
 int wifi_p2p_reset_go_mac(void)
 {
-	return -ENOTSUP; /* no P2P support compiled in — nothing persisted to erase */
+	return -ENOTSUP; /* no P2P support compiled in - nothing persisted to erase */
 }
 
 #endif /* CONFIG_WIFI_NM_WPA_SUPPLICANT_P2P */
