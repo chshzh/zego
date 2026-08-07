@@ -508,13 +508,28 @@ static void rotate_stop(void)
 	led_sm[led].is_on = false;
 }
 
-/* Cancel all per-LED effect timers without changing SMF state. */
-static void cancel_all_effect_timers(void)
+static bool led_in_rotate_set(uint8_t led)
 {
-	for (int i = 0; i < NUM_LEDS; i++) {
-		k_work_cancel_delayable(&led_sm[i].effect_work);
-		led_hw_set(i, false);
-		led_sm[i].is_on = false;
+	for (uint8_t i = 0; i < rotate.count; i++) {
+		if (rotate.indices[i] == led) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* Cancel the rotating LEDs' per-LED effect timers without changing SMF state.
+ * Scoped to the rotate set so LEDs owned by the application (e.g. a status LED
+ * on another RGB unit) keep their current effect across a rotate restart.
+ */
+static void cancel_rotate_set_effect_timers(void)
+{
+	for (uint8_t i = 0; i < rotate.count; i++) {
+		uint8_t led = rotate.indices[i];
+
+		k_work_cancel_delayable(&led_sm[led].effect_work);
+		led_hw_set(led, false);
+		led_sm[led].is_on = false;
 	}
 }
 
@@ -526,7 +541,6 @@ static void cancel_all_effect_timers(void)
 static void process_led_command(const struct led_msg *msg)
 {
 	if (msg->type == LED_COMMAND_ROTATE) {
-		cancel_all_effect_timers();
 		rotate.period_ms =
 			msg->period_ms > 0 ? msg->period_ms : CONFIG_ZEGO_LED_ROTATE_PERIOD_MS;
 		rotate.current = 0;
@@ -541,6 +555,8 @@ static void process_led_command(const struct led_msg *msg)
 				rotate.indices[i] = i;
 			}
 		}
+
+		cancel_rotate_set_effect_timers();
 
 		uint8_t first = rotate.indices[0];
 
@@ -558,7 +574,16 @@ static void process_led_command(const struct led_msg *msg)
 		return;
 	}
 
-	if (rotate.active) {
+	/* The rotate sweep owns its LEDs. A command that lights one of them
+	 * (ON/BLINK/BREATHE) is a genuine state change and ends the sweep;
+	 * an OFF is redundant against an animation that already toggles it, so
+	 * it is dropped rather than cancelling the whole effect. Commands on
+	 * LEDs outside the set never affect it.
+	 */
+	if (rotate.active && led_in_rotate_set(msg->led_number)) {
+		if (msg->type == LED_COMMAND_OFF) {
+			return;
+		}
 		rotate_stop();
 	}
 
