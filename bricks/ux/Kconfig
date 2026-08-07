@@ -86,13 +86,16 @@ config ZEGO_UX_CONNECTED_LED
 	  green channel of RGB2.
 
 config ZEGO_UX_CONNECTED_LED_GREEN_ONLY
-	bool "Turn off adjacent LEDs for a pure-colour connected indicator"
+	bool "Isolate each Wi-Fi-state LED to its own RGB colour channel"
 	default n
 	help
-	  When enabled, the CONNECTED handler also sends LED_COMMAND_OFF to
-	  (CONNECTED_LED - 1) and (CONNECTED_LED + 1) so only the target
-	  colour channel is lit.  Use on nRF5340 Audio DK where LED 4 is the
-	  green channel of RGB2 (red = LED 3, blue = LED 5).
+	  When enabled, the CONNECTED, ERROR, and PAIRING handlers each also
+	  send LED_COMMAND_OFF to the other two of {CONNECTED_LED,
+	  ERROR_LED_IDX, PAIRING_LED_IDX} so only their own colour channel is
+	  lit - otherwise a channel left on by a previous state (e.g. green
+	  from CONNECTED) keeps shining through a later state's effect (e.g.
+	  ERROR's red BLINK). Use on nRF5340 Audio DK where LED 4 is the green
+	  channel of RGB2 (red = LED 3, blue = LED 5).
 
 config ZEGO_UX_PAIRING_LED_IDX
 	int "LED index for BLE provisioning and P2P pairing BREATHE effect"

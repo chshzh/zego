@@ -166,10 +166,21 @@ static void led_connected(void)
  *
  * CONFIG_ZEGO_UX_PAIRING_LED_IDX selects the LED index (default 0).
  * Set to 5 on nRF5340 Audio DK to breathe the blue channel of RGB2,
- * keeping the green (connected) and red channels distinct.
+ * keeping the green (connected) and red (error) channels distinct - so a
+ * leftover green/red from a prior state doesn't blend with the breathe.
  */
 static void led_breathe_pairing(void)
 {
+	if (IS_ENABLED(CONFIG_ZEGO_UX_CONNECTED_LED_GREEN_ONLY)) {
+		struct led_msg off_g = {.type = LED_COMMAND_OFF,
+					.led_number = CONFIG_ZEGO_UX_CONNECTED_LED};
+		struct led_msg off_r = {.type = LED_COMMAND_OFF,
+					.led_number = CONFIG_ZEGO_UX_ERROR_LED_IDX};
+
+		zbus_chan_pub(&LED_CMD_CHAN, &off_g, K_NO_WAIT);
+		zbus_chan_pub(&LED_CMD_CHAN, &off_r, K_NO_WAIT);
+	}
+
 	struct led_msg msg = {
 		.type = LED_COMMAND_BREATHE,
 		.led_number = CONFIG_ZEGO_UX_PAIRING_LED_IDX,
@@ -194,6 +205,16 @@ static void apply_wifi_state_led(enum zego_ux_wifi_state state)
 		led_breathe_pairing();
 		break;
 	case ZEGO_UX_WIFI_STATE_ERROR: {
+		if (IS_ENABLED(CONFIG_ZEGO_UX_CONNECTED_LED_GREEN_ONLY)) {
+			struct led_msg off_g = {.type = LED_COMMAND_OFF,
+						.led_number = CONFIG_ZEGO_UX_CONNECTED_LED};
+			struct led_msg off_b = {.type = LED_COMMAND_OFF,
+						.led_number = CONFIG_ZEGO_UX_PAIRING_LED_IDX};
+
+			zbus_chan_pub(&LED_CMD_CHAN, &off_g, K_NO_WAIT);
+			zbus_chan_pub(&LED_CMD_CHAN, &off_b, K_NO_WAIT);
+		}
+
 		struct led_msg err = {
 			.type = LED_COMMAND_BLINK,
 			.led_number = CONFIG_ZEGO_UX_ERROR_LED_IDX,
