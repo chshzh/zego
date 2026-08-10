@@ -640,7 +640,7 @@ static void banner_wifi_modes_instructions(void)
 		LOG_INF(CLR_PRP "  This device creates its own Wi-Fi hotspot (IP 192.168.7.1)." CLR_RST);
 		LOG_INF("----------------------------------------------");
 #if defined(CONFIG_APP_WIFI_SSID)
-		LOG_INF(CLR_PRP "[ Connect a phone/laptop to this hotspot ]" CLR_RST);
+		LOG_INF(CLR_PRP "[ Connect a STA device like dk/phone/laptop to this hotspot ]" CLR_RST);
 		LOG_INF(CLR_PRP "  SSID:     %s" CLR_RST, CONFIG_APP_WIFI_SSID);
 		LOG_INF(CLR_PRP "  Password: %s" CLR_RST, CONFIG_APP_WIFI_PASSWORD);
 #else
@@ -654,8 +654,10 @@ static void banner_wifi_modes_instructions(void)
 		LOG_INF(CLR_PRP "  This device is the Wi-Fi Direct group owner (a mini access point)." CLR_RST);
 		LOG_INF("----------------------------------------------");
 		LOG_INF(CLR_PRP "[ Pair a new P2P_GC device ]" CLR_RST);
-		LOG_INF(CLR_PRP "  1. Double-click Wi-Fi Control Button here to open the PBC pairing window" CLR_RST);
-		LOG_INF(CLR_PRP "  2. Double-click Wi-Fi Control Button on the P2P_GC device" CLR_RST);
+		LOG_INF(CLR_PRP "  With no GC connected, the pairing window auto-reopens every 5 min - a" CLR_RST);
+		LOG_INF(CLR_PRP "  Nordic DK GC with no saved GO MAC auto-pairs with the Nordic DK GO of" CLR_RST);
+		LOG_INF(CLR_PRP "  strongest RSSI at boot. Once a GC is connected, auto-reopen stops -" CLR_RST);
+		LOG_INF(CLR_PRP "  double-click Wi-Fi Control Button can reopen the pairing window." CLR_RST);
 		LOG_INF("----------------------------------------------");
 		LOG_INF(CLR_PRP "[ Already-paired P2P_GC devices ]" CLR_RST);
 		LOG_INF(CLR_PRP "  Rejoin automatically - no action needed here." CLR_RST);
@@ -666,18 +668,19 @@ static void banner_wifi_modes_instructions(void)
 	case ZEGO_WIFI_MODE_P2P_GC:
 		LOG_INF(CLR_PRP "  This device is a Wi-Fi Direct group client (joins a P2P_GO's group)." CLR_RST);
 		LOG_INF("----------------------------------------------");
-		LOG_INF(CLR_PRP "[ First-time pairing ]" CLR_RST);
-		LOG_INF(CLR_PRP "  No saved GO MAC -> pairing search starts automatically at boot." CLR_RST);
-		LOG_INF(CLR_PRP "  Or double-click Wi-Fi Control Button any time to search now." CLR_RST);
+		LOG_INF(CLR_PRP "[ Auto Connect (Nordic DKs only) ]" CLR_RST);
+		LOG_INF(CLR_PRP "  First-time pairing: " CLR_RST);
+		LOG_INF(CLR_PRP "    No saved GO MAC -> pairing search starts automatically at boot." CLR_RST);
+		LOG_INF(CLR_PRP "    Or double-click Wi-Fi Control Button any time to search now." CLR_RST);
+		LOG_INF(CLR_PRP "    Only discovers Nordic-DK P2P_GO devices (matched by MAC OUI)." CLR_RST);
+		LOG_INF(CLR_PRP "  After pairing: " CLR_RST);
+		LOG_INF(CLR_PRP "    GO MAC is saved to NVS; auto-reconnects to it on every" CLR_RST);
+		LOG_INF(CLR_PRP "    reboot. Double-click Wi-Fi Control Button to forget the saved GO and pair" CLR_RST);
+		LOG_INF(CLR_PRP "    with a different one (if unreachable, this reboots to search fresh)." CLR_RST);
 		LOG_INF("----------------------------------------------");
-		LOG_INF(CLR_PRP "[ After pairing ]" CLR_RST);
-		LOG_INF(CLR_PRP "  GO MAC is saved to NVS; auto-reconnects to it on every reboot." CLR_RST);
-		LOG_INF(CLR_PRP "  Double-click Wi-Fi Control Button to forget the saved GO and pair with a" CLR_RST);
-		LOG_INF(CLR_PRP "  different one (if the saved GO is unreachable, this reboots to search fresh)." CLR_RST);
-		LOG_INF("----------------------------------------------");
-		LOG_INF(CLR_PRP "[ Manual connect ]" CLR_RST);
-		LOG_INF(CLR_PRP "  DK GO:    wifi p2p find -> wifi p2p peer -> wifi p2p connect <GO MAC> pbc --join" CLR_RST);
-		LOG_INF(CLR_PRP "  Phone GO: wifi p2p find -> wifi p2p peer -> wifi p2p connect <phone MAC> pbc -g 0" CLR_RST);
+		LOG_INF(CLR_PRP "[ Manual Connect (any GO, incl. phones) ]" CLR_RST);
+		LOG_INF(CLR_PRP "  DK GO:  Enable DK GO P2P pairing window -> Run wifi p2p connect <GO MAC> pbc --join" CLR_RST);
+		LOG_INF(CLR_PRP "  Phone GO: turn on WI-FI Direct on phone -> Run wifi p2p connect <phone MAC> pbc -g 0 -> Press accept button on Phone" CLR_RST);
 		break;
 #endif /* CONFIG_ZEGO_WIFI_MODE_P2P_GC_ENABLED */
 
