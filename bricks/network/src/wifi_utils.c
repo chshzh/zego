@@ -1026,10 +1026,11 @@ static void p2p_gc_do_connect(struct k_work *work)
 				have_saved_go && memcmp(peer_buf[i].mac, saved_go_mac, 6) == 0;
 			bool is_nordic = p2p_mac_is_nordic(peer_buf[i].mac);
 
-			LOG_INF("P2P_GC:   [%d] %02X:%02X:%02X:%02X:%02X:%02X RSSI=%d PBC=%d%s%s",
+			LOG_INF("P2P_GC:   [%d] %02X:%02X:%02X:%02X:%02X:%02X '%s' RSSI=%d PBC=%d%s%s",
 				i, peer_buf[i].mac[0], peer_buf[i].mac[1], peer_buf[i].mac[2],
 				peer_buf[i].mac[3], peer_buf[i].mac[4], peer_buf[i].mac[5],
-				peer_buf[i].rssi, has_pbc, is_saved ? " (saved GO)" : "",
+				peer_buf[i].device_name, peer_buf[i].rssi, has_pbc,
+				is_saved ? " (saved GO)" : "",
 				is_nordic ? "" : " (non-Nordic, skipped)");
 			if (is_saved) {
 				saved_go_idx = i;
