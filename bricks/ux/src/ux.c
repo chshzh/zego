@@ -5,9 +5,9 @@
 
 /**
  * @file ux.c
- * @brief Zego UX brick — Button 0 gestures and LED 0 Wi-Fi feedback.
+ * @brief Zego UX brick — Wi-Fi Control Button gestures and LED 0 Wi-Fi feedback.
  *
- * Button 0 gesture → action mapping (default implementations; each is a
+ * Wi-Fi Control Button gesture → action mapping (default implementations; each is a
  * __weak function in this file — see ux.h for the override contract):
  *   SINGLE_CLICK  Print current Wi-Fi mode to UART log.
  *   DOUBLE_CLICK  Toggle BLE provisioning LED (BREATHE ↔ last Wi-Fi state),
@@ -482,7 +482,7 @@ static void banner_fw_info(void)
 
 	LOG_INF("==============================================");
 	LOG_INF(" " CLR_BLU "%s" CLR_RST, ZEGO_BANNER_APP_NAME);
-	LOG_INF("==============================================");
+	LOG_INF("----------------------------------------------");
 	LOG_INF("Version: " CLR_GRN "%s" CLR_RST, APP_VERSION_STRING);
 	LOG_INF("PRD:     " CLR_GRN "%s" CLR_RST, CONFIG_APP_PRD_VERSION);
 	LOG_INF("Specs:   " CLR_GRN "%s" CLR_RST, CONFIG_APP_SPECS_VERSION);
@@ -498,8 +498,10 @@ static void banner_fw_info(void)
 static void banner_compiled_zego_modules(void)
 {
 	LOG_INF("==============================================");
+	LOG_INF(" " CLR_BLU "Application based on ZEGO framework" CLR_RST);
+	LOG_INF("----------------------------------------------");
 	LOG_INF("ZEGO version: " CLR_GRN "%s" CLR_RST, ZEGO_MODULES_VERSION);
-	LOG_INF("ZEGO bricks compiled into this application:");
+	LOG_INF("ZEGO bricks:");
 #if CONFIG_ZEGO_BUTTON
 	LOG_INF("" CLR_GRN "button" CLR_RST);
 #endif
@@ -635,35 +637,47 @@ static void banner_wifi_modes_instructions(void)
 
 #if CONFIG_NRF70_AP_MODE
 	case ZEGO_WIFI_MODE_SOFTAP:
-#if defined(CONFIG_APP_WIFI_SSID)
+		LOG_INF(CLR_PRP "  This device creates its own Wi-Fi hotspot (IP 192.168.7.1)." CLR_RST);
 		LOG_INF("----------------------------------------------");
-		LOG_INF(CLR_PRP "  Connect to AP SSID='%s' Password='%s'" CLR_RST,
-			CONFIG_APP_WIFI_SSID, CONFIG_APP_WIFI_PASSWORD);
+#if defined(CONFIG_APP_WIFI_SSID)
+		LOG_INF(CLR_PRP "[ Connect a phone/laptop to this hotspot ]" CLR_RST);
+		LOG_INF(CLR_PRP "  SSID:     %s" CLR_RST, CONFIG_APP_WIFI_SSID);
+		LOG_INF(CLR_PRP "  Password: %s" CLR_RST, CONFIG_APP_WIFI_PASSWORD);
 #else
-		LOG_INF("SoftAP: connect to the configured SSID.");
+		LOG_INF(CLR_PRP "  SSID/password are not configured (CONFIG_APP_WIFI_SSID unset)." CLR_RST);
 #endif
 		break;
 #endif /* CONFIG_NRF70_AP_MODE */
 
 #if CONFIG_ZEGO_WIFI_MODE_P2P_GO_ENABLED
 	case ZEGO_WIFI_MODE_P2P_GO:
-		LOG_INF(CLR_PRP "  Accept P2P_GC DK to join automatically after paring." CLR_RST);
-		LOG_INF(CLR_PRP "  Double-click Button 0 to open the PBC pairing window," CLR_RST);
-		LOG_INF(CLR_PRP "  then double-click Button 0 on the P2P_GC DK." CLR_RST);
+		LOG_INF(CLR_PRP "  This device is the Wi-Fi Direct group owner (a mini access point)." CLR_RST);
+		LOG_INF("----------------------------------------------");
+		LOG_INF(CLR_PRP "[ Pair a new P2P_GC device ]" CLR_RST);
+		LOG_INF(CLR_PRP "  1. Double-click Wi-Fi Control Button here to open the PBC pairing window" CLR_RST);
+		LOG_INF(CLR_PRP "  2. Double-click Wi-Fi Control Button on the P2P_GC device" CLR_RST);
+		LOG_INF("----------------------------------------------");
+		LOG_INF(CLR_PRP "[ Already-paired P2P_GC devices ]" CLR_RST);
+		LOG_INF(CLR_PRP "  Rejoin automatically - no action needed here." CLR_RST);
 		break;
 #endif /* CONFIG_ZEGO_WIFI_MODE_P2P_GO_ENABLED */
 
 #if CONFIG_ZEGO_WIFI_MODE_P2P_GC_ENABLED
 	case ZEGO_WIFI_MODE_P2P_GC:
-		LOG_INF(CLR_PRP "  Auto-reconnects to a paired P2P_GO DK; manual connect to any "
-				"GO also works." CLR_RST);
-		LOG_INF(CLR_PRP "  Double-click Button 0 to pair with a P2P_GO DK" CLR_RST);
-		LOG_INF(CLR_PRP "  Once paired, the GO MAC is saved to NVS and the GC can "
-				"reconnect automatically after reboot." CLR_RST);
-		LOG_INF(CLR_PRP " Manual (DK GO): wifi p2p find -> wifi p2p peer -> wifi p2p "
-				"connect <GO MAC> pbc --join" CLR_RST);
-		LOG_INF(CLR_PRP " Manual (phone GO): wifi p2p find -> wifi p2p peer -> wifi p2p "
-				"connect <phone MAC> pbc -g 0" CLR_RST);
+		LOG_INF(CLR_PRP "  This device is a Wi-Fi Direct group client (joins a P2P_GO's group)." CLR_RST);
+		LOG_INF("----------------------------------------------");
+		LOG_INF(CLR_PRP "[ First-time pairing ]" CLR_RST);
+		LOG_INF(CLR_PRP "  No saved GO MAC -> pairing search starts automatically at boot." CLR_RST);
+		LOG_INF(CLR_PRP "  Or double-click Wi-Fi Control Button any time to search now." CLR_RST);
+		LOG_INF("----------------------------------------------");
+		LOG_INF(CLR_PRP "[ After pairing ]" CLR_RST);
+		LOG_INF(CLR_PRP "  GO MAC is saved to NVS; auto-reconnects to it on every reboot." CLR_RST);
+		LOG_INF(CLR_PRP "  Double-click Wi-Fi Control Button to forget the saved GO and pair with a" CLR_RST);
+		LOG_INF(CLR_PRP "  different one (if the saved GO is unreachable, this reboots to search fresh)." CLR_RST);
+		LOG_INF("----------------------------------------------");
+		LOG_INF(CLR_PRP "[ Manual connect ]" CLR_RST);
+		LOG_INF(CLR_PRP "  DK GO:    wifi p2p find -> wifi p2p peer -> wifi p2p connect <GO MAC> pbc --join" CLR_RST);
+		LOG_INF(CLR_PRP "  Phone GO: wifi p2p find -> wifi p2p peer -> wifi p2p connect <phone MAC> pbc -g 0" CLR_RST);
 		break;
 #endif /* CONFIG_ZEGO_WIFI_MODE_P2P_GC_ENABLED */
 
