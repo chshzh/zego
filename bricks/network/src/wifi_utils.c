@@ -23,6 +23,7 @@
 #include <zephyr/net/wifi_credentials.h>
 #include <zephyr/net/wifi_utils.h>
 #include <zephyr/settings/settings.h>
+#include <zephyr/sys/reboot.h>
 #include <zephyr/sys/util.h>
 #include <errno.h>
 #include <string.h>
@@ -806,8 +807,14 @@ static uint8_t pairing_find_cycles; /* empty discovery cycles so far (log only) 
  * re-reported even though it is visible in 'wifi p2p peer'. */
 #define P2P_PAIR_FIND_TIMEOUT_S 10
 
-/* Size of the local peer-query buffer used after P2P_FIND completes. */
-#define P2P_PAIR_MAX_CANDIDATES 5
+/* Size of the local peer-query buffer used after P2P_FIND completes. Was 5,
+ * which silently truncated the peer table before the target GO ever got read
+ * back in an RF-busy environment (CONFIG_WIFI_P2P_MAX_PEERS=32 tracks far more
+ * than 5 internally - our own query was the bottleneck, not the driver).
+ * 8 confirmed on hardware to reliably include the target GO alongside 5-6
+ * other nearby non-Nordic P2P devices; each entry is ~200 bytes, so this costs
+ * ~600 bytes more static RAM than 5 did. */
+#define P2P_PAIR_MAX_CANDIDATES 8
 
 /* Nordic Wi-Fi OUI - nRF7002/nRF54LM20 factory MACs start with this prefix.
  * Auto-pair only ever issues 'pbc --join', which requires the peer to already
@@ -1104,6 +1111,24 @@ static void p2p_gc_do_connect(struct k_work *work)
  * p2p_gc_do_connect() on p2p_cli_workq. */
 static void p2p_gc_start_pairing_internal(void)
 {
+	/* A double-click while the background reconnect-to-saved-GO loop is live
+	 * (have_saved_go, not yet connected, no user-initiated pairing already
+	 * running) means the saved GO is unreachable and the user wants to pair
+	 * with a DIFFERENT one - the reconnect loop keeps p2p_gc_pending true for
+	 * nearly its entire retry cycle, which would otherwise swallow every
+	 * double-click forever via the guard below. Forget the stale MAC and
+	 * reboot into a clean idle state rather than cancelling the in-flight
+	 * connect/find in place, which fails noisily if superseded (see the
+	 * guard's comment below).
+	 */
+	if (!p2p_gc_connected && !p2p_pairing_active && have_saved_go) {
+		LOG_INF("P2P_GC: double-click while reconnecting to an unreachable saved GO - "
+			"forgetting it and rebooting to pair fresh");
+		wifi_p2p_reset_go_mac();
+		sys_reboot(SYS_REBOOT_COLD);
+		return;
+	}
+
 	/* Ignore repeat double-clicks while a pairing is already in flight - a
 	 * fresh P2P_FIND/CONNECT issued mid-operation fails with "Scan already in
 	 * progress".  A re-pair while *connected* is still allowed (pairing_active
@@ -1219,9 +1244,12 @@ int wifi_run_p2p_gc_mode(void)
 			saved_go_mac[4], saved_go_mac[5], P2P_GC_CONNECT_TIMEOUT_S);
 		k_work_schedule_for_queue(&p2p_cli_workq, &p2p_gc_retry_work, K_NO_WAIT);
 	} else {
-		/* No saved GO: stay idle until a pairing double-click - do not
-		 * auto-start discovery at boot (see p2p_gc_do_connect() idle log). */
-		LOG_INF("P2P_GC: no saved GO - double-click Button 0 to pair");
+		/* No saved GO (fresh boot, factory reset, or forget-and-reboot from a
+		 * double-click): auto-start pairing discovery immediately rather than
+		 * waiting for a further double-click - there is no saved state to
+		 * protect against overwriting, so there is nothing to gain by waiting. */
+		LOG_INF("P2P_GC: no saved GO - auto-starting pairing");
+		p2p_gc_start_pairing_internal();
 	}
 
 	return 0;
