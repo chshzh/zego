@@ -503,24 +503,24 @@ static void banner_compiled_zego_modules(void)
 	LOG_INF("ZEGO version: " CLR_GRN "%s" CLR_RST, ZEGO_MODULES_VERSION);
 	LOG_INF("ZEGO bricks:");
 #if CONFIG_ZEGO_BUTTON
-	LOG_INF("" CLR_GRN "button" CLR_RST);
+	LOG_INF("" CLR_GRN " button" CLR_RST);
 #endif
 #if CONFIG_ZEGO_LED
-	LOG_INF("" CLR_GRN "led" CLR_RST);
+	LOG_INF("" CLR_GRN " led" CLR_RST);
 #endif
-	LOG_INF("" CLR_GRN "ux" CLR_RST);
-	LOG_INF("" CLR_GRN "wifi" CLR_RST);
+	LOG_INF("" CLR_GRN " ux" CLR_RST);
+	LOG_INF("" CLR_GRN " wifi" CLR_RST);
 #if CONFIG_ZEGO_NETWORK
-	LOG_INF("" CLR_GRN "network" CLR_RST);
+	LOG_INF("" CLR_GRN " network" CLR_RST);
 #endif
 #if CONFIG_ZEGO_WIFI_BLE_PROV
-	LOG_INF("" CLR_GRN "wifi_ble_prov" CLR_RST);
+	LOG_INF("" CLR_GRN " wifi_ble_prov" CLR_RST);
 #endif
 #if CONFIG_ZEGO_MEMONITOR
-	LOG_INF("" CLR_GRN "memonitor" CLR_RST);
+	LOG_INF("" CLR_GRN " memonitor" CLR_RST);
 #endif
 #if CONFIG_ZEGO_FACTORY_RESET
-	LOG_INF("" CLR_GRN "factory_reset" CLR_RST);
+	LOG_INF("" CLR_GRN " factory_reset" CLR_RST);
 #endif
 }
 
