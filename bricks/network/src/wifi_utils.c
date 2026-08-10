@@ -216,6 +216,10 @@ int wifi_set_reg_domain(void)
 	}
 
 	regd.oper = WIFI_MGMT_SET;
+	/* Without force, world-regulatory hints can keep 5 GHz channels
+	 * restricted (DFS/passive-only) instead of applying our country code,
+	 * which silently breaks 5 GHz SoftAP / P2P GO group creation. */
+	regd.force = true;
 	/* country_code[] is exactly WIFI_COUNTRY_CODE_LEN bytes with no NUL
 	 * terminator (ISO 3166-1 alpha-2, e.g. "US"); +1 here wrote one byte
 	 * past the array into the adjacent num_channels field. strncpy() is
@@ -639,6 +643,17 @@ static void wifi_p2p_go_open_pairing_window(void)
 	}
 }
 
+/* IEEE 802.11 channel -> center frequency (MHz). 2.4 GHz channel 14 is the one
+ * non-linear case (Japan-only); all other 2.4/5 GHz channels used here follow
+ * a flat 5 MHz/channel-number spacing from their band's base frequency. */
+static unsigned int p2p_go_channel_to_freq_mhz(enum wifi_frequency_bands band, uint8_t channel)
+{
+	if (band == WIFI_FREQ_BAND_5_GHZ) {
+		return 5000 + (5 * channel);
+	}
+	return (channel == 14) ? 2484 : (2407 + (5 * channel));
+}
+
 int wifi_run_p2p_go_mode(void)
 {
 	struct net_if *iface = net_if_get_first_wifi();
@@ -648,14 +663,34 @@ int wifi_run_p2p_go_mode(void)
 		return -ENODEV;
 	}
 
-	LOG_INF("P2P_GO: creating group...");
+	enum wifi_frequency_bands band = IS_ENABLED(CONFIG_ZEGO_WIIF_SOFTAP_BAND_5_GHZ)
+						  ? WIFI_FREQ_BAND_5_GHZ
+						  : WIFI_FREQ_BAND_2_4_GHZ;
+	uint8_t channel = CONFIG_ZEGO_WIIF_SOFTAP_CHANNEL;
+
+	if (!wifi_utils_validate_chan(band, channel)) {
+		LOG_ERR("P2P_GO: invalid channel %d for Wi-Fi band %d", channel, band);
+		return -EINVAL;
+	}
+
+	int ret = wifi_set_reg_domain();
+
+	if (ret) {
+		LOG_ERR("P2P_GO: failed to set regulatory domain: %d", ret);
+		return ret;
+	}
+
+	unsigned int freq = p2p_go_channel_to_freq_mhz(band, channel);
+
+	LOG_INF("P2P_GO: creating group... (band=%s channel=%d freq=%u MHz)",
+		band == WIFI_FREQ_BAND_5_GHZ ? "5 GHz" : "2.4 GHz", channel, freq);
 
 	struct wifi_p2p_params p2p = {
 		.oper = WIFI_P2P_GROUP_ADD,
-		.group_add = {.persistent = -1},
+		.group_add = {.persistent = -1, .freq = (int)freq},
 	};
 
-	int ret = net_mgmt(NET_REQUEST_WIFI_P2P_OPER, iface, &p2p, sizeof(p2p));
+	ret = net_mgmt(NET_REQUEST_WIFI_P2P_OPER, iface, &p2p, sizeof(p2p));
 
 	if (ret) {
 		LOG_ERR("P2P_GO: group_add failed (%d)", ret);
