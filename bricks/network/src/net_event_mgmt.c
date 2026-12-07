@@ -23,7 +23,9 @@
  *   ─────────────
  *   network_module_init() registers event handlers and returns immediately.
  *   When NET_EVENT_SUPPLICANT_READY fires, start_mode_work is submitted to
- *   the system workqueue, which then dispatches to the mode startup:
+ *   the system workqueue. It first runs net_config_init_app() once (apps using
+ *   net_config set CONFIG_NET_CONFIG_AUTO_INIT=n, see net_config_init_once()),
+ *   then dispatches to the mode startup:
  *     SoftAP      → wifi_run_softap_mode()
  *     STA         → NET_REQUEST_WIFI_CONNECT_STORED
  *     P2P_GO      → wifi_run_p2p_go_mode()
@@ -45,7 +47,7 @@
  *
  *   DHCP client lifecycle (STA / P2P_GC)
  *   ─────────────────────────────────────────
- *   net_config_init (boot) calls net_dhcpv4_start() immediately, before the
+ *   net_config_init (after supplicant ready) calls net_dhcpv4_start() immediately, before the
  *   WiFi interface is connected. By the time STA or P2P_GC actually connects
  *   (potentially tens of seconds later), DHCP is deep into exponential-backoff
  *   retries.  net_dhcpv4_start() is a no-op in any state other than DISABLED,
@@ -63,6 +65,7 @@
 #include <zephyr/net/wifi_nm.h>
 #include <zephyr/net/dhcpv4.h>
 #include <zephyr/net/dhcpv4_server.h>
+#include <zephyr/net/net_config.h>
 #include <zephyr/net/socket.h>
 #include <zephyr/zbus/zbus.h>
 #include <supp_events.h>
@@ -1161,8 +1164,38 @@ static void l3_ipv4_event_handler(struct net_mgmt_event_callback *cb, uint64_t m
  * ============================================================================
  */
 
+#if defined(CONFIG_NET_CONFIG_SETTINGS) && !defined(CONFIG_NET_CONFIG_AUTO_INIT)
+/* Apps that use net_config (static 192.168.7.1 + DHCP client start) must set
+ * CONFIG_NET_CONFIG_AUTO_INIT=n so it runs here, once the supplicant is ready.
+ * Running it at boot raises NET_EVENT_IPV4_ADDR_ADD while the L2 Wi-Fi
+ * connectivity binding (l2_wifi_conn) waits for the supplicant with
+ * conn_mgr_mon_lock held; net_mgmt then blocks on that lock, the supplicant
+ * blocks on net_mgmt, and the Wi-Fi interface is never added (seen on nRF7120,
+ * where the interface is up before the supplicant starts).
+ */
+static void net_config_init_once(void)
+{
+	static bool done;
+	int ret;
+
+	if (done) {
+		return;
+	}
+	done = true;
+
+	ret = net_config_init_app(NULL, "Initializing network");
+	if (ret < 0) {
+		LOG_ERR("net_config_init_app failed: %d", ret);
+	}
+}
+#endif
+
 static void start_mode_work_handler(struct k_work *work)
 {
+#if defined(CONFIG_NET_CONFIG_SETTINGS) && !defined(CONFIG_NET_CONFIG_AUTO_INIT)
+	net_config_init_once();
+#endif
+
 	switch (active_mode) {
 	case ZEGO_WIFI_MODE_SOFTAP:
 		wifi_run_softap_mode();

@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Module | `zego/network` |
-| Version | 2026-12-07-09-49 |
+| Version | 2026-12-07-12-35 |
 | PRD Version | N/A (standalone library module) |
 | NCS Version | v3.5.0-preview5 |
 | Status | Stable |
@@ -32,6 +32,7 @@
 | 2026-06-16-11-21 | P2P_GO: phone-as-P2P-client dropped — WPS negotiation with Android fails; GO only accepts DK P2P_CLIENT connections. `wifi_run_p2p_go_mode()` description updated (PBC, no 5-min PIN timer). P2P_FIND removed from PBC arm path (always fails on running GO — radio is anchored to group channel) |
 | 2026-06-14-00-21 | P2P_CLIENT: replaced discovery+PBC+PIN flow with direct --join using CONFIG_ZEGO_WIFI_P2P_CLIENT_TARGET_GO_MAC; static IP 192.168.7.2/24 assigned at CONNECT_RESULT; connect retry 90 s; reconnect delay 15 s. P2P_GO: added PBC auto-rearm on client disconnect and every 110 s. Hook trigger map: zego_on_net_event_dhcp_bound for P2P_CLIENT now triggered from CONNECT_RESULT success (not DHCP_BOUND). Kconfig updated |
 | 2026-12-07-09-49 | nRF71 support: `ZEGO_NETWORK` selects `WIFI_NRF70` only if `!WIFI_NRF71`; added nRF7120DK; NCS baseline v3.5.0-preview5. |
+| 2026-12-07-12-35 | Boot: `net_config_init_app()` runs once from `start_mode_work` (after `NET_EVENT_SUPPLICANT_READY`) when the app sets `CONFIG_NET_CONFIG_AUTO_INIT=n`, avoiding a conn_mgr / supplicant / net_mgmt boot deadlock (seen on nRF7120DK). Boot Sequence section corrected (SYS_INIT no longer blocks on a supplicant semaphore). |
 
 ---
 
@@ -195,16 +196,27 @@ void zego_on_net_event_p2p_pairing(bool active);
 
 ```
 1. Read WIFI_MODE_CHAN  (K_NO_WAIT; fallback to SoftAP on error)
-2. Register all net_mgmt event callbacks (L2 IF, L2 WiFi, L2 SoftAP, L3 WPA, L3 DHCP, L4)
-3. k_sem_take(&wpa_supp_ready_sem, K_SECONDS(30))  ← bounded wait
-4. On timeout → log error, return -ETIMEDOUT
-5. On ready → dispatch to mode startup:
+2. Register all net_mgmt event callbacks (L2 IF, L2 WiFi, L2 AP, L3 WPA, L2 P2P, L3 IPv4)
+3. Return immediately (no blocking wait in SYS_INIT)
+
+On NET_EVENT_SUPPLICANT_READY → start_mode_work (system workqueue):
+4. If CONFIG_NET_CONFIG_SETTINGS=y and CONFIG_NET_CONFIG_AUTO_INIT=n:
+   net_config_init_app() once (static CONFIG_NET_CONFIG_MY_IPV4_ADDR + DHCP client start)
+5. Dispatch to mode startup:
    SoftAP      → wifi_run_softap_mode()
    STA         → if wifi_credentials_for_each_ssid() finds >=1 entry: NET_REQUEST_WIFI_CONNECT_STORED
                  else: zego_on_net_event_wifi_disconnect(false) directly (nothing to connect to)
    P2P_GO      → wifi_run_p2p_go_mode()
    P2P_GC      → wifi_run_p2p_gc_mode()   (reconnect to saved GO MAC if any; else auto-start pairing)
 ```
+
+> **Apps using `net_config` must set `CONFIG_NET_CONFIG_AUTO_INIT=n`.** With auto-init, net_config
+> adds the static IPv4 address at boot (`NET_EVENT_IPV4_ADDR_ADD`) while the L2 Wi-Fi connectivity
+> binding (`l2_wifi_conn`) is waiting for the supplicant with `conn_mgr_mon_lock` held. The net_mgmt
+> thread then blocks on that lock, the supplicant blocks on net_mgmt, and the Wi-Fi interface is
+> never added (`wifi` shell: "Interface 1 is not a nm wifi iface"). Reproduced on nRF7120DK, where
+> the interface is up before the supplicant starts; nRF70 boards only avoided it by timing.
+> Step 4 above runs net_config at a safe point instead.
 
 ---
 
