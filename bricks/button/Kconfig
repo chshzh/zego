@@ -60,6 +60,7 @@ config ZEGO_BUTTON_NUM_BUTTONS
 	    nrf54lm20dk_nrf54lm20a_cpuapp      → 4 (or 3 when -DSHIELD=nrf7002eb2,
 	                                           set by the application board conf)
 	    nrf5340_audio_dk_nrf5340_cpuapp    → 5 (VOL-, VOL+, PLAY/PAUSE, BTN4, BTN5)
+	    nrf7120dk_nrf7120_cpuapp           → 4
 
 config ZEGO_BUTTON_LONG_PRESS_MS
 	int "Long-press threshold (ms)"

@@ -111,6 +111,7 @@ config ZEGO_LED_NUM_LEDS
 	    nrf7002dk_nrf5340_cpuapp           → 2
 	    nrf54lm20dk_nrf54lm20a_cpuapp      → 4
 	    nrf5340_audio_dk_nrf5340_cpuapp    → 9 (RGB1 + RGB2 + 3 mono)
+	    nrf7120dk_nrf7120_cpuapp           → 4
 
 config ZEGO_LED_CMD_QUEUE_DEPTH
 	int "LED command queue depth"

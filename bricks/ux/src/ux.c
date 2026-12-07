@@ -459,6 +459,8 @@ static const char *get_board_name(void)
 		return "nRF54LM20DK + nRF7002EBII";
 	} else if (strstr(CONFIG_BOARD, "nrf5340_audio_dk") != NULL) {
 		return "nRF5340 Audio DK + nRF7002EK";
+	} else if (strstr(CONFIG_BOARD, "nrf7120dk") != NULL) {
+		return "nRF7120DK";
 	}
 	return CONFIG_BOARD;
 }
@@ -635,7 +637,7 @@ static void banner_wifi_modes_instructions(void)
 #endif
 		break;
 
-#if CONFIG_NRF70_AP_MODE
+#if CONFIG_ZEGO_WIFI_AP_MODE
 	case ZEGO_WIFI_MODE_SOFTAP:
 		LOG_INF(CLR_PRP "  This device creates its own Wi-Fi hotspot (IP 192.168.7.1)." CLR_RST);
 		LOG_INF("----------------------------------------------");
@@ -647,7 +649,7 @@ static void banner_wifi_modes_instructions(void)
 		LOG_INF(CLR_PRP "  SSID/password are not configured (CONFIG_APP_WIFI_SSID unset)." CLR_RST);
 #endif
 		break;
-#endif /* CONFIG_NRF70_AP_MODE */
+#endif /* CONFIG_ZEGO_WIFI_AP_MODE */
 
 #if CONFIG_ZEGO_WIFI_MODE_P2P_GO_ENABLED
 	case ZEGO_WIFI_MODE_P2P_GO:

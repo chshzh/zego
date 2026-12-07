@@ -5,10 +5,10 @@
 | Field | Value |
 |---|---|
 | Module | `zego/ux` |
-| Version | 2026-08-03-15-25 |
+| Version | 2026-12-07-09-49 |
 | PRD Version | N/A (standalone library module) |
-| NCS Version | v3.3.0 |
-| Target Board(s) | nRF54LM20DK + nRF7002EB2, nRF7002DK, nRF5340 Audio DK + nRF7002EK |
+| NCS Version | v3.5.0-preview5 |
+| Target Board(s) | nRF54LM20DK + nRF7002EB2, nRF7002DK, nRF5340 Audio DK + nRF7002EK, nRF7120DK |
 | Status | Current |
 
 ---
@@ -29,6 +29,7 @@
 | 2026-06-29-21-44 | Updated to PRD v2026-06-29-21-44: Button 0 double-click is now mode-aware — BLE-prov toggle in STA/SoftAP, P2P pairing trigger in P2P_GO/P2P_GC (calls `wifi_p2p_start_pairing()` in zego/network). P2P_CLIENT→P2P_GC naming aligned. |
 | 2026-06-30-15-11 | Add `CONFIG_APP_UX_PAIRING_LED_IDX`: nRF5340 Audio DK BREATHE (BLE prov + P2P pairing) targets index 5 (blue channel of RGB2) only. PRD Version bumped to 2026-06-30-15-11. |
 | 2026-06-30-13-04 | Updated to PRD v2026-06-30-13-00: (1) UX gesture button is now board-configurable via `CONFIG_APP_UX_BUTTON_IDX` (default 0; **=4 / BTN5 on nRF5340 Audio DK** instead of VOL-). (2) LED 0 BREATHEs during P2P pairing as well as BLE prov — new `APP_WIFI_STATE_PAIRING` state, driven by the network brick's `zego_on_net_event_p2p_pairing(bool)` weak hook (both roles, while pairing active). Reconciled WPS PIN → **PBC** wording to match the implemented code. |
+| 2026-12-07-09-49 | Banner board name for nRF7120DK; SoftAP banner gated on `ZEGO_WIFI_AP_MODE` (driver-agnostic); NCS baseline v3.5.0-preview5. |
 
 ---
 

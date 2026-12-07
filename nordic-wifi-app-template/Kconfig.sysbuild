@@ -11,4 +11,9 @@
 config NRF_DEFAULT_BLUETOOTH
 	default y
 
+# nRF70 companion-chip driver; nRF71 SoCs (nRF7120) use the integrated
+# WIFI_NRF71 driver instead.
+config WIFI_NRF70
+	default y if !SOC_SERIES_NRF71
+
 source "share/sysbuild/Kconfig"

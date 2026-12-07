@@ -5,10 +5,10 @@
 | Field | Value |
 |-------|-------|
 | Project | zego/button (standalone library module) |
-| Version | 2026-08-03-13-23 |
+| Version | 2026-12-07-09-49 |
 | PRD Version | N/A (standalone library module) |
-| NCS Version | v3.4.0 |
-| Target Board(s) | nRF7002DK, nRF54LM20DK, nRF5340 Audio DK |
+| NCS Version | v3.5.0-preview5 |
+| Target Board(s) | nRF7002DK, nRF54LM20DK, nRF5340 Audio DK, nRF7120DK |
 | Status | Stable |
 
 > `Version` = this spec's own latest edit time (`date +%Y-%m-%d-%H-%M`); bump it on **every** edit.
@@ -27,6 +27,7 @@
 | 2026-06-05-09-07 | Added nRF5340 Audio DK support: 5 buttons (VOL-, VOL+, PLAY/PAUSE, BTN4, BTN5); expanded NUM_BUTTONS range to 1–5 |
 | 2026-08-03-12-57 | Added optional 2nd hold tier: `CONFIG_ZEGO_BUTTON_LONGER_PRESS_MS` (0=disabled, default) + `BUTTON_LONGER_PRESS` gesture + `BTN_S_LONGER_PRESS` state. When enabled, `BUTTON_LONG_PRESS` becomes "guarded" — it fires at release instead of immediately at `LONG_PRESS_MS`, unless the hold continues to `LONGER_PRESS_MS`, in which case `BUTTON_LONGER_PRESS` fires instead (while still held) and `BUTTON_LONG_PRESS` is skipped for that press. Lets one button serve two distinct hold-triggered actions (e.g. a 3 s tier and a 10 s tier). Default (disabled) keeps every existing `BUTTON_LONG_PRESS` consumer's timing unchanged. Documented the intentional release-triggered vs. while-held firing asymmetry between the two tiers ("Design: release-triggered vs. while-held gesture firing"). Added `zego_button_inject_longer_press_timer()` test shim. |
 | 2026-08-03-13-23 | Reformatted Document Information header to `MODULE_TEMPLATE.md` (added Project / NCS Version / Target Board(s) rows, replaced the single `Module` row); no content changes. |
+| 2026-12-07-09-49 | Added nRF7120DK (`nrf7120dk/nrf7120/cpuapp`, 4 buttons) to supported hardware and board defaults; NCS baseline v3.5.0-preview5. |
 
 ---
 
@@ -84,6 +85,7 @@ driver.  Choose a backend via Kconfig:
 | nRF54LM20DK | `nrf54lm20dk/nrf54lm20a/cpuapp` | BUTTON0–BUTTON3 (idx 0–3) | 4 buttons; when built with `-DSHIELD=nrf7002eb2` BUTTON3 pin is occupied by the shield — the application overrides `CONFIG_ZEGO_BUTTON_NUM_BUTTONS=3` in its own board conf |
 | nRF7002DK | `nrf7002dk/nrf5340/cpuapp` | BUTTON1 (idx 0), BUTTON2 (idx 1) | 2 buttons |
 | nRF5340 Audio DK | `nrf5340_audio_dk/nrf5340/cpuapp` | VOL- (idx 0), VOL+ (idx 1), PLAY/PAUSE (idx 2), BTN4 (idx 3), BTN5 (idx 4) | 5 buttons; DTS uses non-consecutive `zephyr,code` values (`KEY_VOLUMEDOWN`, `KEY_VOLUMEUP`, `KEY_3`, `KEY_4`, `KEY_5`) — DK backend iterates all 5 children via bitmask |
+| nRF7120DK | `nrf7120dk/nrf7120/cpuapp` | BUTTON0–BUTTON3 (idx 0–3) | 4 buttons (P4.00, P4.01, P4.06, P4.07) |
 
 ---
 
@@ -354,6 +356,7 @@ Board-specific defaults (`boards/<board>.conf`):
 | `nrf54lm20dk/nrf54lm20a/cpuapp` | 4 (3 when `-DSHIELD=nrf7002eb2` — app overrides in its own board conf) |
 | `nrf7002dk/nrf5340/cpuapp` | 2 |
 | `nrf5340_audio_dk/nrf5340/cpuapp` | 5 (VOL- / VOL+ / PLAY/PAUSE / BTN4 / BTN5) |
+| `nrf7120dk/nrf7120/cpuapp` | 4 |
 
 ---
 

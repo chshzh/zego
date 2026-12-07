@@ -5,9 +5,9 @@
 | Field | Value |
 |-------|-------|
 | Module | `zego/network` |
-| Version | 2026-08-04-13-08 |
+| Version | 2026-12-07-09-49 |
 | PRD Version | N/A (standalone library module) |
-| NCS Version | v3.4.0 |
+| NCS Version | v3.5.0-preview5 |
 | Status | Stable |
 
 ---
@@ -31,6 +31,7 @@
 | 2026-06-16-13-02 | P2P_CLIENT prefix mode: corrected implementation to Find+Query design — after P2P_FIND window (10 s), peer table is queried directly via WIFI_P2P_PEER+broadcast MAC instead of relying on NET_EVENT_WIFI_P2P_DEVICE_FOUND events (which silently skip cached peers). Updated sequence and test point logs. Parameters: P2P_PREFIX_FIND_TIMEOUT_S=10, P2P_PREFIX_MAX_CANDIDATES=5, reschedule at +12 s |
 | 2026-06-16-11-21 | P2P_GO: phone-as-P2P-client dropped — WPS negotiation with Android fails; GO only accepts DK P2P_CLIENT connections. `wifi_run_p2p_go_mode()` description updated (PBC, no 5-min PIN timer). P2P_FIND removed from PBC arm path (always fails on running GO — radio is anchored to group channel) |
 | 2026-06-14-00-21 | P2P_CLIENT: replaced discovery+PBC+PIN flow with direct --join using CONFIG_ZEGO_WIFI_P2P_CLIENT_TARGET_GO_MAC; static IP 192.168.7.2/24 assigned at CONNECT_RESULT; connect retry 90 s; reconnect delay 15 s. P2P_GO: added PBC auto-rearm on client disconnect and every 110 s. Hook trigger map: zego_on_net_event_dhcp_bound for P2P_CLIENT now triggered from CONNECT_RESULT success (not DHCP_BOUND). Kconfig updated |
+| 2026-12-07-09-49 | nRF71 support: `ZEGO_NETWORK` selects `WIFI_NRF70` only if `!WIFI_NRF71`; added nRF7120DK; NCS baseline v3.5.0-preview5. |
 
 ---
 
@@ -57,14 +58,17 @@ the bridge between the raw Zephyr net_mgmt event system and the application even
 
 ## Supported Hardware
 
-The `zego/network` module is board-agnostic. Any board with a working nRF70-series Wi-Fi driver
-and WPA supplicant is supported. Tested combinations:
+The `zego/network` module is board-agnostic. Any board with a working nRF70-series (`WIFI_NRF70`) or
+nRF71-series (`WIFI_NRF71`, integrated Wi-Fi on nRF7120) driver and WPA supplicant is supported.
+`ZEGO_NETWORK` selects `WIFI_NRF70` only when `WIFI_NRF71` is not enabled. On nRF71, applications
+using BLE should set `CONFIG_MPSL_CX=y` (Wi-Fi/BLE coexistence via the MPSL nRF71 COEXC interface). Tested combinations:
 
 | Board | Build target | Notes |
 |-------|-------------|-------|
 | nRF54LM20DK + nRF7002EB2 | `nrf54lm20dk/nrf54lm20a/cpuapp` + `-DSHIELD=nrf7002eb2` | Same capabilities; larger flash/RAM |
 | nRF7002DK | `nrf7002dk/nrf5340/cpuapp` | STA + SoftAP + P2P; WPA supplicant on nRF5340 app core |
 | nRF5340 Audio DK + nRF7002EK | `nrf5340_audio_dk/nrf5340/cpuapp` + `-DSHIELD=nrf7002ek` | STA + SoftAP + P2P; application must supply a DTS overlay mapping the nRF7002EK SPI bus to the Audio DK GPIO pins |
+| nRF7120DK | `nrf7120dk/nrf7120/cpuapp` | STA + SoftAP + BLE provisioning (P2P not yet supported on nRF7120); integrated nRF71 Wi-Fi, requires NCS ≥ v3.5.0 |
 
 ---
 

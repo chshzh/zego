@@ -11,16 +11,28 @@ config ZEGO_WIFI
           Provides:
             - WIFI_MODE_CHAN: zbus channel published at SYS_INIT APPLICATION priority 0.
             - zego_wifi_get_mode(): returns the active Wi-Fi mode.
-          When NRF70_AP_MODE or NRF70_P2P_MODE is enabled, ZEGO_WIFI_MODE_SELECTOR
-          is auto-enabled to persist the active mode in NVS.  STA-only builds skip
-          NVS entirely — WIFI_MODE_CHAN is published as STA directly from wifi.c.
+          When the driver's AP or P2P mode is enabled (NRF70_* or NRF71_*),
+          ZEGO_WIFI_MODE_SELECTOR is auto-enabled to persist the active mode
+          in NVS.  STA-only builds skip NVS entirely — WIFI_MODE_CHAN is
+          published as STA directly from wifi.c.
           The startup banner previously provided here now lives in zego/bricks/ux
           — see zego_ux_print_banner() (CONFIG_ZEGO_UX).
+
+# Driver-agnostic views of the Wi-Fi driver's AP / P2P support so the rest of
+# zego does not care whether the nRF70 (WIFI_NRF70) or the integrated nRF71
+# (WIFI_NRF71) driver is in use.
+config ZEGO_WIFI_AP_MODE
+	bool
+	default y if NRF70_AP_MODE || NRF71_AP_MODE
+
+config ZEGO_WIFI_P2P_MODE
+	bool
+	default y if NRF70_P2P_MODE || NRF71_P2P_MODE
 
 config ZEGO_WIFI_MODE_SELECTOR
 	bool
 	depends on ZEGO_WIFI
-	default y if NRF70_AP_MODE || NRF70_P2P_MODE
+	default y if ZEGO_WIFI_AP_MODE || ZEGO_WIFI_P2P_MODE
 	select SETTINGS
 	select FLASH
 	select FLASH_MAP
@@ -28,7 +40,7 @@ config ZEGO_WIFI_MODE_SELECTOR
 	select REBOOT
 	help
 	  Automatically enabled when more than one Wi-Fi mode is available
-	  (NRF70_AP_MODE or NRF70_P2P_MODE).  Stores the active mode as a
+	  (ZEGO_WIFI_AP_MODE or ZEGO_WIFI_P2P_MODE).  Stores the active mode as a
 	  uint8_t in NVS under "app/zego_wifi_mode" and registers the
 	  'zego_wifi_mode' shell command.  Changing the enum order in wifi.h
 	  without erasing NVS will corrupt the stored value.
@@ -82,33 +94,34 @@ config ZEGO_WIFI_MODE_STA_ENABLED
 
 config ZEGO_WIFI_MODE_P2P_GO_ENABLED
 	bool "Expose P2P_GO as a user-selectable Wi-Fi mode"
-	depends on NRF70_P2P_MODE
-	default y if NRF70_P2P_MODE
+	depends on ZEGO_WIFI_P2P_MODE
+	default y if ZEGO_WIFI_P2P_MODE
 	help
 	  When y, the P2P_GO mode is compiled in and listed in the boot banner
-	  and zego_wifi_mode shell command. Defaults y when NRF70_P2P_MODE is set.
+	  and zego_wifi_mode shell command. Defaults y when ZEGO_WIFI_P2P_MODE is set.
 
 config ZEGO_WIFI_MODE_P2P_GC_ENABLED
 	bool "Expose P2P_GC (Group Client) as a user-selectable Wi-Fi mode"
-	depends on NRF70_P2P_MODE
-	default y if NRF70_P2P_MODE
+	depends on ZEGO_WIFI_P2P_MODE
+	default y if ZEGO_WIFI_P2P_MODE
 	help
 	  When y, the P2P_GC (Group Client) mode is compiled in and listed in
 	  the boot banner and zego_wifi_mode shell command. Defaults y when
-	  NRF70_P2P_MODE is set.
+	  ZEGO_WIFI_P2P_MODE is set.
 
 config ZEGO_WIFI_MODE_SOFTAP_ENABLED
 	bool "Expose SoftAP as a user-selectable Wi-Fi mode"
-	depends on NRF70_AP_MODE
-	default y if NRF70_AP_MODE && !NRF70_P2P_MODE
+	depends on ZEGO_WIFI_AP_MODE
+	default y if ZEGO_WIFI_AP_MODE && !ZEGO_WIFI_P2P_MODE
 	help
 	  When y, the 'zego_wifi_mode softap' shell command and its help text are
 	  compiled in, and the boot banner lists softap as a switchable mode.
 
-	  Defaults to y only when NRF70_AP_MODE is set without NRF70_P2P_MODE,
-	  because P2P mode internally requires NRF70_AP_MODE for its GO path but
-	  does not expose standalone SoftAP to the user.  Enable explicitly in an
-	  overlay when you want both P2P and SoftAP available simultaneously.
+	  Defaults to y only when ZEGO_WIFI_AP_MODE is set without
+	  ZEGO_WIFI_P2P_MODE, because P2P mode internally requires the driver's
+	  AP mode for its GO path but does not expose standalone SoftAP to the
+	  user.  Enable explicitly in an overlay when you want both P2P and
+	  SoftAP available simultaneously.
 
 config APP_PRD_VERSION
 	string "PRD version this firmware was implemented against"

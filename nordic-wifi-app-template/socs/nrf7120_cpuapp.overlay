@@ -1,0 +1,11 @@
+/*
+ * Copyright (c) 2026 Nordic Semiconductor ASA
+ *
+ * SPDX-License-Identifier: LicenseRef-Nordic-5-Clause
+ */
+
+/* Wi-Fi ROM patch locations (0x100000-0x10D6F0, inside slot0_partition);
+ * points the WICR patch entries at them. Must match the patch version
+ * selected by CONFIG_WIFI_NRF71_PATCH_VERSION.
+ */
+#include <vendor/nordic/wifi/nrf7120_wifi_patch_0_1_0.dtsi>

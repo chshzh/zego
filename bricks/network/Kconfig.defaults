@@ -13,9 +13,14 @@
 #
 
 # ---------------------------------------------------------------------------
-# WiFi driver (nRF70)
+# WiFi driver (nRF70 / nRF71)
 # ---------------------------------------------------------------------------
-# WIFI / WIFI_NRF70: selected unconditionally by ZEGO_NETWORK (see Kconfig).
+# WIFI: selected unconditionally by ZEGO_NETWORK (see Kconfig).
+# WIFI_NRF70: selected by ZEGO_NETWORK unless the SoC uses the integrated
+# nRF71 driver (WIFI_NRF71, auto-enabled from devicetree on nRF7120).
+# nRF70-only defaults below are inert on nRF71 (unmet dependencies); the
+# nRF71 driver already defaults NRF71_RX_NUM_BUFS=16 and
+# NRF71_MAX_TX_AGGREGATION=4, matching the nRF70 values used here.
 
 # ---------------------------------------------------------------------------
 # WPA supplicant

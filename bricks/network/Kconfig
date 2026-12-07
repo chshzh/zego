@@ -9,7 +9,9 @@ config ZEGO_NETWORK
 	default n
 	depends on ZEGO_WIFI
 	select WIFI
-	select WIFI_NRF70
+	# nRF71 SoCs (e.g. nRF7120) integrate Wi-Fi and use the WIFI_NRF71
+	# driver, which is auto-enabled from devicetree.
+	select WIFI_NRF70 if !WIFI_NRF71
 	select WIFI_NM_WPA_SUPPLICANT
 	select NET_CONNECTION_MANAGER
 	select L2_WIFI_CONNECTIVITY

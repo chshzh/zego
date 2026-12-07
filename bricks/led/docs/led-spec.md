@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Module | `zego/led` |
-| Version | 2026-06-09-16-19 |
+| Version | 2026-12-07-09-49 |
 | PRD Version | N/A (standalone library module) |
 | Status | Stable |
 
@@ -21,6 +21,7 @@
 | 2026-06-04-00-00 | **Full SMF redesign**: BLINK, BREATHE, and ROTATE are now proper SMF states (no bypass); zbus listener decoupled from SMF via `k_msgq` + `k_work` so all SMF transitions run on the system workqueue; `atomic_t` effect field removed; `CONFIG_ZEGO_LED_CMD_QUEUE_DEPTH` added; Mermaid state diagrams added |
 | 2026-06-05-09-07 | Added nRF5340 Audio DK support: 9 LEDs (RGB1 idx 0–2, RGB2 idx 3–5, mono idx 6–8); expanded NUM_LEDS range to 1–9; added `CONFIG_ZEGO_LED_ROTATE_NUM_LEDS` to restrict rotate to a leading subset (Audio DK: 3, i.e. RGB1 only) |
 | 2026-06-09-16-19 | ROTATE index array: `struct led_msg` gains `rotate_count` (uint8_t) and `rotate_indices[NUM_LEDS]` (uint8_t[]); when `rotate_count > 0` the effect cycles through those specific indices instead of `0..ROTATE_NUM_LEDS-1`; backward-compatible (`rotate_count == 0` keeps old behaviour); `rotate` internal struct gains `count` + `indices[]`; `rotate_stop` and `rotate_work_fn` updated to dereference through index array |
+| 2026-12-07-09-49 | Added nRF7120DK (`nrf7120dk/nrf7120/cpuapp`, 4 LEDs, software-PWM breathe only) to supported hardware and board defaults; NCS baseline v3.5.0-preview5. |
 
 ---
 
@@ -57,6 +58,7 @@ software PWM for LEDs without a PWM channel.
 | nRF54LM20DK | `nrf54lm20dk/nrf54lm20a/cpuapp` | LED0–LED3 (idx 0–3) | 4 LEDs |
 | nRF7002DK | `nrf7002dk/nrf5340/cpuapp` | LED1 (idx 0), LED2 (idx 1) | 2 LEDs |
 | nRF5340 Audio DK | `nrf5340_audio_dk/nrf5340/cpuapp` | RGB1: led_0–led_2 (idx 0–2, PWM-capable); RGB2: led_3–led_5 (idx 3–5); mono: blue led_6, green led_7/led_8 (idx 6–8) | 9 LEDs total. Default ROTATE (`rotate_count==0`) covers idx 0–2 via `ROTATE_NUM_LEDS=3`. Pass `rotate_indices={3,4,5}` to sweep RGB2 only. |
+| nRF7120DK | `nrf7120dk/nrf7120/cpuapp` | LED0–LED3 (idx 0–3) | 4 LEDs (P4.08–P4.11); no LED is on a hardware-PWM pin, breathe uses software PWM |
 
 ---
 
@@ -304,6 +306,7 @@ Board-specific defaults (`boards/<board>.conf`):
 | `nrf54lm20dk/nrf54lm20a/cpuapp` | 4 | 4 (default = NUM_LEDS) |
 | `nrf7002dk/nrf5340/cpuapp` | 2 | 2 (default = NUM_LEDS) |
 | `nrf5340_audio_dk/nrf5340/cpuapp` | 9 | 3 (fallback: idx 0–2; pass `rotate_indices={3,4,5}` to target RGB2) |
+| `nrf7120dk/nrf7120/cpuapp` | 4 | 4 (default = NUM_LEDS) |
 
 ---
 

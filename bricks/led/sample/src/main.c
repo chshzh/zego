@@ -11,6 +11,7 @@
  * LED index-to-silkscreen mapping:
  *   nRF7002DK    — idx 0 = LED1,  idx 1 = LED2
  *   nRF54LM20DK  — idx 0 = LED0,  idx 1 = LED1,  idx 2 = LED2,  idx 3 = LED3
+ *   nRF7120DK    — idx 0 = LED0,  idx 1 = LED1,  idx 2 = LED2,  idx 3 = LED3
  */
 
 #include <zephyr/kernel.h>
@@ -184,6 +185,7 @@ int main(void)
 	LOG_INF("------------------------------------------");
 	LOG_INF("  nRF7002DK  : LED1=idx0  LED2=idx1");
 	LOG_INF("  nRF54LM20DK: LED0=idx0 ... LED3=idx3");
+	LOG_INF("  nRF7120DK  : LED0=idx0 ... LED3=idx3");
 	LOG_INF("==========================================");
 
 	while (true) {

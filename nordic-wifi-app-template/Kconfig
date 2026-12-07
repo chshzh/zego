@@ -18,6 +18,14 @@ config APP_WIFI_PASSWORD
 	help
 	  Password for SoftAP (min 8 characters for WPA2).
 
+# SoftAP support in whichever Wi-Fi driver the board uses (both depend on
+# WIFI_NM_WPA_SUPPLICANT_AP, set in prj.conf).
+config NRF70_AP_MODE
+	default y if WIFI_NRF70
+
+config NRF71_AP_MODE
+	default y if WIFI_NRF71
+
 # mode_selector and network Kconfig provided by zego/wifi and zego/network
 # (EXTRA_ZEPHYR_MODULES) — no rsource needed here.
 # button, led, and ux Kconfig registered via EXTRA_ZEPHYR_MODULES

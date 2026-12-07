@@ -162,10 +162,10 @@ static int cmd_wifi_mode(const struct shell *sh, size_t argc, char **argv)
 	if (strcasecmp(arg, "STA") == 0) {
 		new_mode = ZEGO_WIFI_MODE_STA;
 	} else if (strcasecmp(arg, "SoftAP") == 0) {
-#if CONFIG_NRF70_AP_MODE
+#if CONFIG_ZEGO_WIFI_AP_MODE
 		new_mode = ZEGO_WIFI_MODE_SOFTAP;
 #else
-		shell_error(sh, "SoftAP not available — CONFIG_NRF70_AP_MODE not set");
+		shell_error(sh, "SoftAP not available — CONFIG_ZEGO_WIFI_AP_MODE not set");
 		return -EINVAL;
 #endif
 	} else if (strcasecmp(arg, "P2P_GO") == 0) {
@@ -261,12 +261,12 @@ static int mode_selector_init(void)
 		settings_load_subtree("app");
 
 		/* Validate loaded mode against what this build actually supports.
-		 * If NVS holds e.g. SOFTAP but CONFIG_NRF70_AP_MODE is not set in
+		 * If NVS holds e.g. SOFTAP but CONFIG_ZEGO_WIFI_AP_MODE is not set in
 		 * this build (e.g. firmware downgrade), fall back to STA and
 		 * persist the correction so the next boot is clean. */
 		bool valid = true;
 
-#if !CONFIG_NRF70_AP_MODE
+#if !CONFIG_ZEGO_WIFI_AP_MODE
 		if (s_mode == ZEGO_WIFI_MODE_SOFTAP) {
 			valid = false;
 		}

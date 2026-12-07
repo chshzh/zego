@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Module | `zego/app_main` |
-| Version | 2026-08-04-10-02 |
+| Version | 2026-12-07-09-49 |
 | PRD Version | N/A (standalone library module) |
 | Status | Stable |
 
@@ -19,6 +19,7 @@
 | 2026-06-05-09-31 | Added nRF5340 Audio DK + nRF7002EK to Supported Hardware table |
 | 2026-06-29-21-44 | Naming alignment P2P_CLIENT→P2P_GC: `enum zego_wifi_mode` value `ZEGO_WIFI_MODE_P2P_GC`, shell token `p2p_gc`, mode-selector prose. NOTE: the startup-banner P2P connection instructions (printed by `wifi.c`) will be rewritten in implementation to describe button-triggered WPS PIN (12345678) pairing instead of the removed target-GO-MAC config (see network-spec / PRD FR-006/FR-107). |
 | 2026-08-04-10-02 | Added `zego_wifi_mode_factory_reset()` no-op stub to the `!CONFIG_ZEGO_WIFI_MODE_SELECTOR` (STA-only) branch of `wifi.c`, alongside the existing `zego_wifi_get_mode()` stub there. `zego/bricks/factory_reset` (v3.4.0.3) calls this symbol unconditionally; STA-only consumers linked against `CONFIG_ZEGO_FACTORY_RESET=y` without it. Mirrors `wifi_p2p_reset_go_mac()`'s no-op-when-not-compiled-in pattern in `zego/bricks/network` — nothing is persisted to erase when the mode selector isn't compiled in. |
+| 2026-12-07-09-49 | Added driver-agnostic hidden symbols `ZEGO_WIFI_AP_MODE` / `ZEGO_WIFI_P2P_MODE` (NRF70_* or NRF71_*), replacing direct `NRF70_AP_MODE` / `NRF70_P2P_MODE` dependencies; added nRF7120DK; NCS baseline v3.5.0-preview5. |
 
 ---
 
@@ -69,6 +70,7 @@ is needed.
 | nRF54LM20DK + nRF7002EB2 | `nrf54lm20dk/nrf54lm20a/cpuapp` + `-DSHIELD=nrf7002eb2` | Same capabilities; larger flash/RAM |
 | nRF7002DK | `nrf7002dk/nrf5340/cpuapp` | STA + SoftAP (`NRF70_AP_MODE`); P2P with `-DSNIPPET=wifi-p2p` |
 | nRF5340 Audio DK + nRF7002EK | `nrf5340_audio_dk/nrf5340/cpuapp` + `-DSHIELD=nrf7002ek` | STA + SoftAP + P2P; ~1 MB app-core flash (same as nRF7002DK); network core runs `hci_ipc` for BLE (`SB_CONFIG_NETCORE_HCI_IPC=y`); application must provide a DTS board overlay mapping the nRF7002EK SPI bus to the Audio DK GPIO pins |
+| nRF7120DK | `nrf7120dk/nrf7120/cpuapp` | STA + SoftAP (`NRF71_AP_MODE`, integrated nRF71 driver); P2P not yet supported on nRF7120 |
 
 ---
 
@@ -138,7 +140,8 @@ zego_wifi_mode [softap|sta|p2p_go|p2p_gc]
 ```
 
 - With no argument: prints current mode and usage hint.
-- With argument: validates availability (`NRF70_AP_MODE` / `NRF70_P2P_MODE`),
+- With argument: validates availability (`ZEGO_WIFI_AP_MODE` / `ZEGO_WIFI_P2P_MODE`,
+  i.e. the driver's `NRF70_*` or `NRF71_*` AP/P2P mode),
   saves to NVS, reboots.  Unsupported modes return `-EINVAL` with an explanation.
 
 ---
@@ -149,9 +152,9 @@ zego_wifi_mode [softap|sta|p2p_go|p2p_gc]
 |--------|------|---------|-------------|
 | `CONFIG_ZEGO_APP_MAIN` | bool | n | Enable this module; depends on `NETWORKING && ZBUS` |
 | `CONFIG_ZEGO_APP_MAIN_DEFAULT_WIFI_MODE_STA` | choice | **default** | Default mode on fresh flash |
-| `CONFIG_ZEGO_APP_MAIN_DEFAULT_WIFI_MODE_SOFTAP` | choice | n | Requires `NRF70_AP_MODE` |
-| `CONFIG_ZEGO_APP_MAIN_DEFAULT_WIFI_MODE_P2P_GO` | choice | n | Requires `NRF70_P2P_MODE` |
-| `CONFIG_ZEGO_APP_MAIN_DEFAULT_WIFI_MODE_P2P_CLIENT` | choice | n | Requires `NRF70_P2P_MODE` |
+| `CONFIG_ZEGO_APP_MAIN_DEFAULT_WIFI_MODE_SOFTAP` | choice | n | Requires `ZEGO_WIFI_AP_MODE` |
+| `CONFIG_ZEGO_APP_MAIN_DEFAULT_WIFI_MODE_P2P_GO` | choice | n | Requires `ZEGO_WIFI_P2P_MODE` |
+| `CONFIG_ZEGO_APP_MAIN_DEFAULT_WIFI_MODE_P2P_CLIENT` | choice | n | Requires `ZEGO_WIFI_P2P_MODE` |
 | `CONFIG_ZEGO_APP_MAIN_LOG_LEVEL` | int | 4 (INF) | Log level (0=off … 4=debug) |
 
 **Selects automatically** (no manual prj.conf entries needed):
