@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Module | `zego/network` |
-| Version | 2026-12-07-12-35 |
+| Version | 2026-12-07-14-36 |
 | PRD Version | N/A (standalone library module) |
 | NCS Version | v3.5.0-preview5 |
 | Status | Stable |
@@ -33,6 +33,7 @@
 | 2026-06-14-00-21 | P2P_CLIENT: replaced discovery+PBC+PIN flow with direct --join using CONFIG_ZEGO_WIFI_P2P_CLIENT_TARGET_GO_MAC; static IP 192.168.7.2/24 assigned at CONNECT_RESULT; connect retry 90 s; reconnect delay 15 s. P2P_GO: added PBC auto-rearm on client disconnect and every 110 s. Hook trigger map: zego_on_net_event_dhcp_bound for P2P_CLIENT now triggered from CONNECT_RESULT success (not DHCP_BOUND). Kconfig updated |
 | 2026-12-07-09-49 | nRF71 support: `ZEGO_NETWORK` selects `WIFI_NRF70` only if `!WIFI_NRF71`; added nRF7120DK; NCS baseline v3.5.0-preview5. |
 | 2026-12-07-12-35 | Boot: `net_config_init_app()` runs once from `start_mode_work` (after `NET_EVENT_SUPPLICANT_READY`) when the app sets `CONFIG_NET_CONFIG_AUTO_INIT=n`, avoiding a conn_mgr / supplicant / net_mgmt boot deadlock (seen on nRF7120DK). Boot Sequence section corrected (SYS_INIT no longer blocks on a supplicant semaphore). |
+| 2026-12-07-14-36 | nRF71: new `CONFIG_ZEGO_NETWORK_NRF71_COLD_BOOT` (default y with `WIFI_NRF71`) calls the driver's `nrf_wifi_power_off()` at PRE_KERNEL_1 so the Wi-Fi core cold-boots after an application software reset (otherwise "IPC endpoint not bound"). |
 
 ---
 
@@ -62,7 +63,16 @@ the bridge between the raw Zephyr net_mgmt event system and the application even
 The `zego/network` module is board-agnostic. Any board with a working nRF70-series (`WIFI_NRF70`) or
 nRF71-series (`WIFI_NRF71`, integrated Wi-Fi on nRF7120) driver and WPA supplicant is supported.
 `ZEGO_NETWORK` selects `WIFI_NRF70` only when `WIFI_NRF71` is not enabled. On nRF71, applications
-using BLE should set `CONFIG_MPSL_CX=y` (Wi-Fi/BLE coexistence via the MPSL nRF71 COEXC interface). Tested combinations:
+using BLE should set `CONFIG_MPSL_CX=y` (Wi-Fi/BLE coexistence via the MPSL nRF71 COEXC interface).
+
+On nRF71 (NCS v3.5.0-preview5), an application software reset (`sys_reboot()`, fatal error, the
+STA DHCP watchdog) leaves the Wi-Fi core's warm-boot retention markers set, so the Wi-Fi ROM
+warm-boots and the driver fails with "IPC endpoint not bound". Pin, power-on and watchdog resets
+are not affected. `CONFIG_ZEGO_NETWORK_NRF71_COLD_BOOT` (default `y` on `WIFI_NRF71`) calls the
+nRF71 driver's `nrf_wifi_power_off()` at `PRE_KERNEL_1` on every boot; the driver then cold-boots
+the core in `nrf_wifi_power_on()` when the interface starts.
+
+Tested combinations:
 
 | Board | Build target | Notes |
 |-------|-------------|-------|

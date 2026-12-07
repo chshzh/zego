@@ -190,6 +190,26 @@ config ZEGO_NETWORK_MDNS_HTTP_PORT
 endif # ZEGO_NETWORK_MDNS
 
 # ---------------------------------------------------------------------------
+# nRF71 Wi-Fi core cold boot
+# ---------------------------------------------------------------------------
+
+config ZEGO_NETWORK_NRF71_COLD_BOOT
+	bool "Force a Wi-Fi core cold boot on every nRF71 boot"
+	default y
+	depends on WIFI_NRF71
+	help
+	  Workaround for nRF71 (NCS v3.5.0-preview5): after an application
+	  software reset (sys_reboot, fatal error, BLE-provisioning DHCP
+	  watchdog) the Wi-Fi core keeps its warm-boot retention markers, so
+	  the ROM takes the warm-boot path and the driver fails with
+	  "IPC endpoint not bound". Pin, power-on and watchdog resets are
+	  not affected.
+
+	  When enabled, a PRE_KERNEL_1 hook calls the nRF71 driver's
+	  nrf_wifi_power_off() on every boot. The driver then cold-boots the
+	  Wi-Fi core via nrf_wifi_power_on() when the interface starts.
+
+# ---------------------------------------------------------------------------
 # Log level (standard Zephyr template)
 # ---------------------------------------------------------------------------
 
