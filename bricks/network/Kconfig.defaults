@@ -7,6 +7,10 @@
 # Override in prj.conf as needed.
 # Note: choice symbols (log levels) cannot be set here; use prj.conf.
 #
+# NOTE: this file is currently NOT sourced by bricks/network/Kconfig, so none
+# of the defaults below take effect. Kept for reference; wiring it in would
+# change heap/stack/buffer sizes and coexistence for existing apps.
+#
 
 # ---------------------------------------------------------------------------
 # WiFi driver (nRF70)
@@ -130,7 +134,8 @@ config NET_MAX_CONN
 # ---------------------------------------------------------------------------
 # NET_SOCKETS: selected unconditionally by ZEGO_NETWORK (see Kconfig).
 
-config NET_SOCKETS_POLL_MAX
+# NET_SOCKETS_POLL_MAX was removed in Zephyr 4.x; ZVFS_POLL_MAX replaces it.
+config ZVFS_POLL_MAX
 	default 20 if ZEGO_NETWORK
 
 # ---------------------------------------------------------------------------

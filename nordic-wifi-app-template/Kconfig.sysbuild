@@ -1,0 +1,14 @@
+#
+# Copyright (c) 2026 Nordic Semiconductor ASA
+#
+# SPDX-License-Identifier: LicenseRef-Nordic-5-Clause
+#
+
+# nRF5340 (nrf7002dk, nrf5340_audio_dk) only: the BLE controller runs on the
+# network core over IPC, so build hci_ipc as the netcore image for
+# CONFIG_ZEGO_WIFI_BLE_PROV. NRF_DEFAULT_BLUETOOTH only takes effect on SoCs
+# with a network core, so single-core targets (nrf54lm20dk) are unaffected.
+config NRF_DEFAULT_BLUETOOTH
+	default y
+
+source "share/sysbuild/Kconfig"
